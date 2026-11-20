@@ -254,6 +254,7 @@ var SHORTCUTS=[
 ['A','Alt','View in Agentport (Profile)','viewAgentportProfile'],
 ['G','Alt','View in Agentport (Company)','viewAgentportCompany'],
 ['U','Alt','Copy Email Subject','copyEmailSubject'],
+['R','Alt','Email Traveller','emailTraveller'],
 ['I','Alt','Update TTL','updateTTL'],       // Alt+I safe — no Chrome/Edge conflict
 ['Q','Alt','Queue to Serko','queueSerko'],
 ['X','Alt','Missed TTL (Mixed + TTL)','missedTTL'],
@@ -600,6 +601,7 @@ h+='<button class="ct-popup-btn" data-action="copyPNR">📋 PNR <kbd>Alt+P</kbd>
 h+='<button class="ct-popup-btn" data-action="copyLuminaId">📋 Lumina ID <kbd>Alt+L</kbd></button>';
 h+='<button class="ct-popup-btn" data-action="copyBookingInfo">📋 Full Booking Info <kbd>Alt+B</kbd></button>';
 h+='<button class="ct-popup-btn" data-action="copyEmailSubject">✉️ Email Subject <kbd>Alt+U</kbd></button>';
+h+='<button class="ct-popup-btn" data-action="emailTraveller">📧 Email Traveller <kbd>Alt+R</kbd></button>';
 if(hasContact){
 h+='<div class="ct-popup-divider"></div><div class="ct-popup-label">CONTACT</div>';
 h+='<button class="ct-popup-btn" data-action="copyName">👤 Name <kbd>Alt+N</kbd></button>';
@@ -767,6 +769,22 @@ case 'copyMobile':
 if(currentBookingInfo.phone){navigator.clipboard.writeText(currentBookingInfo.phone);el?flashCopied(el):showToast('✓ Mobile copied');}break;
 case 'copyEmail':
 if(currentBookingInfo.email){navigator.clipboard.writeText(currentBookingInfo.email);el?flashCopied(el):showToast('✓ Email copied');}break;
+    case 'emailTraveller':
+var etTo=currentBookingInfo.email||'';
+if(!etTo){showToast('⚠️ No email in PNR');break;}
+var etPNR=currentBookingInfo.pnr&&currentBookingInfo.pnr.length===6?currentBookingInfo.pnr:(cachedPNR||'');
+var etLum=currentBookingInfo.luminaId||'';
+var etTrav=currentBookingInfo.traveller||cachedTraveler||'';
+var etSubj='CT Booking'+(etLum?' '+etLum:'')+(etPNR?' / '+etPNR:'')+(etTrav?' - '+etTrav:'');
+var etFirst=(currentBookingInfo.firstname||'').replace(/\s+(MR|MRS|MS|MISS|MSTR|DR|CAPT|PROF|REV)$/i,'').toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase();});
+var etRows=[];
+if(etPNR)etRows.push('GDS Reference: '+etPNR);
+if(etLum)etRows.push('CT Booking Number: '+etLum);
+if(etTrav)etRows.push('Traveller: '+etTrav);
+var etBody='Hi '+(etFirst||'there')+',\n\nRegarding your Corporate Traveller booking:\n\n'+etRows.join('\n');
+window.open('mailto:'+etTo+'?subject='+encodeURIComponent(etSubj)+'&body='+encodeURIComponent(etBody),'_blank');
+closeAllPopups();
+break;
 case 'copyAllContact':
 copyContactDetailsRich().then(function(){showToast('✓ Contact copied');closeAllPopups();});break;
 case 'toggleNotes':
