@@ -1,7 +1,7 @@
 (function(){
 if(document.getElementById('ctToolbar'))document.getElementById('ctToolbar').remove();
 if(document.getElementById('ctToolbarIcon'))document.getElementById('ctToolbarIcon').remove();
-['ctNotesBanner','ctNonGdsBadge','ctCopyPopup','ctViewPopup','ctActionsPopup','ctTicketPanel','ctShortcutsPopup','ctSabreToast'].forEach(function(id){
+['ctNotesBanner','ctNonGdsBadge','ctCopyPopup','ctViewPopup','ctActionsPopup','ctTicketPanel','ctShortcutsPopup','ctSabreToast','ctStickyToast'].forEach(function(id){
 var el=document.getElementById(id);if(el)el.remove();
 });
 
@@ -197,33 +197,6 @@ setTimeout(function(){var b=document.getElementById('jqPasteButton');if(b)b.remo
 return;
 }
 
-// ── Trip Proposal TIDY injection ──────────────────────────────────────────────
-function injectTidyButton(){
-var modal=document.querySelector('.trip-proposal-share-modal');
-if(!modal)return;
-var actionButtons=modal.querySelector('.modal-footer .action-buttons');
-if(!actionButtons||document.getElementById('ctTidyButton'))return;
-var buttons=actionButtons.querySelectorAll('button');
-if(buttons.length<2)return;
-var tidyButton=document.createElement('div');
-tidyButton.className='scope-wrapper sabre-ngv-themes-components-form';
-tidyButton.id='ctTidyButton';
-tidyButton.innerHTML='<button class="force-inline-block-wrapper button regular primary ct-tidy-btn" type="button">TIDY</button>';
-if(!document.getElementById('ctTidyStyle')){
-var ts=document.createElement('style');ts.id='ctTidyStyle';
-ts.textContent='.ct-tidy-btn{background-color:#ff2e5f !important;color:white !important;}';
-document.head.appendChild(ts);
-}
-actionButtons.insertBefore(tidyButton,buttons[1].parentElement);
-tidyButton.querySelector('button').addEventListener('click',function(){
-var s=document.createElement('script');
-s.src='https://cdn.jsdelivr.net/gh/jordan-mcguire/CT-Sabre-Shortcuts@main/trip-proposalv4.js';
-document.body.appendChild(s);
-});
-}
-var proposalObserver=new MutationObserver(function(){injectTidyButton();});
-if(document.body)proposalObserver.observe(document.body,{childList:true,subtree:true});
-setTimeout(injectTidyButton,500);
 
 // ── State ─────────────────────────────────────────────────────────────────────
 var isCollapsed=false;
@@ -286,13 +259,27 @@ document.body.appendChild(t);
 setTimeout(function(){t.style.opacity='0';setTimeout(function(){t.remove();},420);},1400);
 }
 
+// Sticky toast: stays until Close is clicked
+function showStickyToast(title,msg){
+var ex=document.getElementById('ctStickyToast');if(ex)ex.remove();
+var t=document.createElement('div');t.id='ctStickyToast';
+t.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1000006;width:320px;'
++'background:white;border:1.5px solid #e3eaeb;border-left:4px solid #ff2e5f;border-radius:10px;'
++'box-shadow:0 8px 28px rgba(0,0,0,0.25);padding:12px 14px;font-family:Aptos,Arial,sans-serif;animation:ctPopIn 0.2s ease-out;';
+t.innerHTML='<div style="font-size:11px;font-weight:800;color:#ff2e5f;margin-bottom:6px;">'+title+'</div>'
++'<div style="font-size:11px;color:#333;line-height:1.5;margin-bottom:10px;">'+msg+'</div>'
++'<div style="text-align:right;"><button style="background:#ff2e5f;color:white;border:none;border-radius:5px;'
++'padding:6px 14px;font-size:11px;font-weight:700;cursor:pointer;font-family:Aptos,Arial,sans-serif;">Close</button></div>';
+document.body.appendChild(t);
+t.querySelector('button').addEventListener('click',function(e){e.stopPropagation();t.remove();});
+}
+
 function closeAllPopups(){
 ['ctCopyPopup','ctViewPopup','ctActionsPopup','ctTicketPanel','ctShortcutsPopup'].forEach(function(id){
 var el=document.getElementById(id);
 if(el){el.style.opacity='0';el.style.transform='translateY(6px)';setTimeout(function(){el.remove();},150);}
 });
 openPopup=null;
-var bnr=document.getElementById('ctNotesBanner');if(bnr)bnr.style.display='';
 }
 
 // ── Approval helpers ──────────────────────────────────────────────────────────
@@ -300,8 +287,8 @@ function approvalBorderColor(approved){
 if(approved==='rejected')return '#ff3333';
 if(approved==='cancellation')return '#ff9800';
 if(approved===true)return '#28a745';
-if(approved===false&&currentBookingInfo&&currentBookingInfo.booker)return '#ffc107';
-return '#ff2e5f';
+if(approved===false&&currentBookingInfo&&currentBookingInfo.booker)return '#f59e0b';
+return '#00434e';
 }
 
 function approvalChipHTML(approved){
@@ -345,7 +332,7 @@ cmdInput.value=command;cmdInput.focus();
 cmdInput.dispatchEvent(new Event('input',{bubbles:true}));
 setTimeout(function(){
 sendButton.click();
-if(expectedView)waitForView(expectedView,callback);
+if(expectedView&&!window.__ctFlowSeen)waitForView(expectedView,callback);
 else if(typeof callback==='function')setTimeout(callback,800);
 },100);
 }
@@ -450,8 +437,6 @@ var lm=bodyText.match(/L¥LUMINA ID-(\d+)/);if(lm)info.luminaId=lm[1].trim();
 var pgm=bodyText.match(/L¥PROFILEGATE-(\d+)/);if(pgm)info.profileId=pgm[1].replace(/\/.*$/,'').trim();
 var bm=bodyText.match(/L¥BKG MADE-([^\/\n]+)/);if(bm)info.booker=bm[1].trim();
 var mm=bodyText.match(/(?:^|\n)\s*(\d+)\.L¥METHOD-([WMET])/m);if(mm){info.methodLine=parseInt(mm[1]);info.method=mm[2];}
-if(/\d+\.OSI VA VACC/.test(bodyText))info.osiChips.push({label:'VA \u00b7 ACC99',color:'#7F77DD',deal:false,cmd:'N*'});
-if(/\d+\.OSI QF QSME/.test(bodyText))info.osiChips.push({label:'QF \u00b7 QBR',color:'#E24B4A',deal:false,cmd:'N*'});
 if(/\d+\.OSI QF QCID/.test(bodyText))info.osiChips.push({label:'QF DEAL',color:'#E24B4A',deal:true,cmd:'N*'});
 if(/\d+\.X\/-VA-PRI-/.test(bodyText))info.osiChips.push({label:'VA DEAL',color:'#7F77DD',deal:true,cmd:'N*'});
 if(/PLS BK NON GDS HTL/.test(bodyText))info.nonGdsHotel=true;else info.nonGdsHotel=false;
@@ -474,12 +459,740 @@ var pm=bodyText.match(/P¥PAX-([^\n]+)/);if(pm)info.phone=pm[1].trim();
 
 if(info.hasEticket){
 var tktM=bodyText.match(/TKT:(\d{13,17}(?:\/\d{1,3})?)/);
-if(tktM){var tn=tktM[1];if(tn.includes('/')){var tp=tn.split('/');tn=tp[0]+'-'+tp[0][tp[0].length-2]+tp[1];}info.ticketInfo.ticketNo=tn;}
+if(tktM){var tn=tktM[1];if(tn.includes('/')){var tp=tn.split('/');tn=conjFormat(tp[0],tp[1]);}info.ticketInfo.ticketNo=tn;}
 var nM=bodyText.match(/NAME:([^\n]+?)(?:\s{3,}|\n)/);if(nM)info.ticketInfo.paxName=nM[1].trim();
 var pM=bodyText.match(/PNR:([A-Z0-9]{6})/);if(pM)info.ticketInfo.pnr=pM[1];
 }
 return info;
 }
+
+// ── Conjunction ticket format: 0812345678123/24 -> 0812345678123-124 ────────
+function conjFormat(base,suffix){
+base=String(base||'').replace(/\D/g,'');suffix=String(suffix||'').replace(/\D/g,'');
+if(!base||!suffix)return base;
+var p=Math.pow(10,suffix.length),b=Number(base.slice(-6)),end=b-(b%p)+Number(suffix);
+if(end<=b)end+=p;
+return base+'-'+String(end).padStart(6,'0').slice(-3);
+}
+
+// ── Structured booking data (read-only listener on Sabre's own responses) ────
+// Booking comes from NGV://FULLTIR (TravelItineraryRead). View (ticket list /
+// e-ticket / exit) comes from the command text. Never sends requests itself.
+function ctEmptyInfo(){
+return {pnr:'',traveller:'',surname:'',firstname:'',company:'',luminaId:'',luminaLine:0,booker:'',
+method:'',methodLine:0,ccValue:'',ccLine:0,serkoQuote:'',u62:'',u64:'',approved:false,notes:[],email:'',phone:'',
+profileId:'',osiChips:[],nonGdsHotel:false,hasEticket:false,ticketInfo:{ticketNo:'',paxName:'',pnr:''},
+tickets:[],isGraphicalView:false,isData:false};
+}
+function ctArr(v){return v==null?[]:(Array.isArray(v)?v:[v]);}
+function ctTxt(v){if(v==null)return '';if(Array.isArray(v))return v.map(ctTxt).join(' ');if(typeof v==='object')return String(v.value==null?'':v.value);return String(v);}
+function ctTicketType(code){
+code=String(code||'').toUpperCase();
+if(code==='TO')return {type:'ndc',isNDC:true,isEMD:false};
+if(code==='ME')return {type:'emd',isNDC:false,isEMD:true};
+if(code==='MO')return {type:'ndc-emd',isNDC:true,isEMD:true};
+return {type:'regular',isNDC:false,isEMD:false};
+}
+function ctParseTicket(raw,docCode,docNumber,display,pax,rph){
+raw=ctTxt(raw);
+var srcs=[raw,ctTxt(display),ctTxt(docNumber)],nm=null;
+srcs.some(function(x){var m=x.match(/(\d{13})[\/-](\d{1,3})(?!\d)/);if(m){nm=m;return true;}return false;});
+if(!nm)srcs.some(function(x){var m=x.match(/(\d{13})/);if(m){nm=[m[0],m[1]];return true;}return false;});
+if(!nm)return null;
+var pre=raw.match(/^\s*(TE|TO|ME|MO)\b/);
+var code=/^(TE|TO|ME|MO)$/.test(String(docCode||''))?docCode:(pre?pre[1]:'TE');
+var t=ctTicketType(code);
+t.baseNo=nm[1];t.ticketNo=nm[2]?conjFormat(nm[1],nm[2]):nm[1];
+t.paxName=ctTxt(pax).trim();t.rph=parseInt(ctTxt(rph),10)||0;t.source='data';
+return t;
+}
+function ctBuildFromTir(cf){
+var tirRS=null,parsed=null;
+ctArr(cf['d.Data']).forEach(function(d){
+var sm=d&&d['d.Structure']&&d['d.Structure']['o.ExtensionPoint_Summary'];if(!sm)return;
+if(!tirRS&&sm['tir.TravelItineraryReadRS'])tirRS=ctArr(sm['tir.TravelItineraryReadRS'])[0];
+if(!parsed&&sm['d.TravelItineraryReadParsedRS'])parsed=ctArr(sm['d.TravelItineraryReadParsedRS'])[0];
+});
+var ti=tirRS&&tirRS['tir.TravelItinerary'];if(!ti)return null;
+var info=ctEmptyInfo();info.isData=true;
+info.pnr=ctTxt((ti['tir.ItineraryRef']||{})['@ID']).trim();
+var cust=ti['tir.CustomerInfo']||{};
+var pax=ctArr(cust['tir.PersonName'])[0];
+var peEmail='';
+if(pax){
+info.surname=ctTxt(pax['tir.Surname']).trim();info.firstname=ctTxt(pax['tir.GivenName']).trim();
+info.traveller=info.surname+(info.firstname?'/'+info.firstname:'');
+var pe=ctArr(pax['tir.Email'])[0];if(pe)peEmail=ctTxt(pe).trim();
+}
+var rmks=ctArr((ti['tir.RemarkInfo']||{})['tir.Remark']).map(function(r){
+return {line:parseInt(ctTxt(r['@RPH']),10)||0,type:ctTxt(r['@Type']),code:ctTxt(r['@Code']),text:ctTxt(r['tir.Text']).trim()};
+});
+function rf(code,re){for(var i=0;i<rmks.length;i++){var r=rmks[i];if(r.code===code){var m=r.text.match(re);if(m)return {m:m,line:r.line};}}return null;}
+var x;
+if((x=rf('L',/^COMPANY ID-(\S+)/)))info.company=x.m[1];
+if((x=rf('L',/^LUMINA ID-(\d+)/))){info.luminaId=x.m[1];info.luminaLine=x.line;}
+if((x=rf('L',/^PROFILEGATE-(\d+)/)))info.profileId=x.m[1];
+if((x=rf('L',/^BKG MADE-([^\/]+)/)))info.booker=x.m[1].trim();
+if((x=rf('L',/^METHOD-([WMET])/))){info.method=x.m[1];info.methodLine=x.line;}
+if((x=rf('L',/^CC-(?!NAME|CARD|FOP)(.+)/))){info.ccValue=x.m[1].trim();info.ccLine=x.line;}
+if((x=rf('E',/^PAX-(.+)/)))info.email=x.m[1].replace(/\.\./g,'_').replace(/¤/g,'@').trim();
+if(!info.email)info.email=peEmail;
+if((x=rf('P',/^PAX-(.+)/)))info.phone=x.m[1].trim();
+if((x=rf('Q',/^QUOTE NUMBER\s*-\s*(\d+)/)))info.serkoQuote=x.m[1];
+if((x=rf('',/^U62-([A-F0-9-]+)/i)))info.u62=x.m[1];
+if((x=rf('',/^U64-([A-F0-9-]+)/i)))info.u64=x.m[1];
+function has(code,t){return rmks.some(function(r){return r.code===code&&r.text.indexOf(t)>-1;});}
+if(has('B','BOOKING REJECTED'))info.approved='rejected';
+else if(has('A','BOOKING STATUS CHANGED TO PENDING CANCELLATION'))info.approved='cancellation';
+else if(has('B','BOOKING AUTHORISED'))info.approved=true;
+var notes=rmks.filter(function(r){return r.type==='Historical'&&/^N-/.test(r.text);})
+.map(function(r){return r.text.slice(2).trim();})
+.filter(function(t){return t&&!/NDC AIRLINE CANCELLED FLIGHTS/i.test(t)&&!/SPRQ SPECIAL REQUEST ADDED/i.test(t);});
+if(notes.length)info.notes=[notes.join(' ')];
+var ssrs=ctArr(ti['tir.SpecialServiceInfo']).map(function(sv){var v=sv['tir.Service']||{};return {code:ctTxt(v['@SSR_Code']),text:ctTxt(v['tir.Text'])};});
+if(ssrs.some(function(o){return o.code==='OSI'&&/QCID/.test(o.text);}))info.osiChips.push({label:'QF DEAL',color:'#E24B4A',deal:true,cmd:'N*'});
+if(rmks.some(function(r){return /^X\/-VA-PRI-/.test(r.text);}))info.osiChips.push({label:'VA DEAL',color:'#7F77DD',deal:true,cmd:'N*'});
+info.nonGdsHotel=rmks.concat(ssrs).some(function(o){return /PLS BK NON GDS HTL/.test(o.text);});
+var seen={};
+function addT(t){if(t&&!seen[t.baseNo]){seen[t.baseNo]=1;info.tickets.push(t);}}
+var pInfo=parsed&&parsed['d.TravelItinerary']&&parsed['d.TravelItinerary']['d.ItineraryInfo'];
+ctArr(pInfo&&pInfo['d.Ticketing']).forEach(function(t){
+addT(ctParseTicket(t['@eTicketNumber'],ctTxt(t['d.DocCode']),t['d.DocNumber'],t['d.DisplayDocNumber'],t['d.PersonName'],t['@RPH']));
+});
+var tInfo=ti['tir.ItineraryInfo'];
+ctArr(tInfo&&tInfo['tir.Ticketing']).forEach(function(t){
+addT(ctParseTicket(t['@eTicketNumber'],'',null,null,t['tir.PersonName'],t['@RPH']));
+});
+// Conjunction via AccountingInfo: Document @Number (10 digits) + @ConjunctedCount (booklets)
+ctArr(ti['tir.AccountingInfo']).forEach(function(a){
+var dn=ctTxt(((a['tir.DocumentInfo']||{})['tir.Document']||{})['@Number']).replace(/\D/g,'');
+var cc=parseInt(ctTxt(((a['tir.TicketingInfo']||{})['tir.Ticketing']||{})['@ConjunctedCount']),10)||0;
+if(dn.length<10||cc<2)return;
+info.tickets.forEach(function(t){
+if(t.ticketNo===t.baseNo&&t.baseNo.slice(-dn.length)===dn){
+var end=Number(t.baseNo.slice(-6))+cc-1;t.ticketNo=t.baseNo+'-'+String(end).padStart(6,'0').slice(-3);
+}
+});
+});
+return info;
+}
+function ctFindTicket(no){
+var base=String(no||'').replace(/[\/-].*$/,'').replace(/\D/g,'');
+return (currentBookingInfo.tickets||[]).filter(function(t){return t.baseNo===base;})[0]||null;
+}
+// Always (re)render the ticket panel so it reflects the current view; debounced for multi-part responses
+function ctOpenTicketPanel(){
+clearTimeout(window.__ctPanelT);
+window.__ctPanelT=setTimeout(function(){var b=document.getElementById('ctBtnTicket');
+if(b)showPopup('ctTicketPanel',buildTicketPanelHTML(currentBookingInfo),b);},120);
+}
+function ctReset(){
+lastKnownPNR='';cachedPNR='';cachedTraveler='';cameFromTicketList=false;cachedTicketContext=null;
+notesExpanded=false;currentTicketView='default';ticketsInView=[];currentBookingInfo=ctEmptyInfo();
+closeAllPopups();updateAll();
+}
+function ctApplyBooking(b){
+var changed=b.pnr!==lastKnownPNR;
+if(changed){
+lastKnownPNR=b.pnr;cachedPNR=b.pnr;cachedTraveler=b.traveller;
+cameFromTicketList=false;cachedTicketContext=null;notesExpanded=false;currentTicketView='default';
+closeAllPopups();
+}else{
+b.ticketInfo=currentBookingInfo.ticketInfo||b.ticketInfo;b.hasEticket=currentTicketView==='eticket';
+}
+ticketsInView=b.tickets;currentBookingInfo=b;updateAll();
+}
+function ctApplyCommand(cmd,screen,parsed){
+if(/^(I|IG|IGD|E)$/.test(cmd)){ctReset();return;}
+var b=currentBookingInfo,nv='default',tk=null,m;
+if(/^\*T$/.test(cmd))nv=(b.tickets&&b.tickets.length)?'list':'default';
+else if((m=cmd.match(/^W(?:ETR|EMD)\*T?(\d{13})/))){nv='eticket';tk=ctFindTicket(m[1])||{ticketNo:m[1],baseNo:m[1],paxName:''};}
+else if((m=cmd.match(/^W(?:ETR|EMD)\*(\d{1,3})$/))){nv='eticket';tk=(b.tickets||[]).filter(function(t){return t.rph===parseInt(m[1],10);})[0]||null;}
+else if(/^W(?:ETR|EMD)\*/.test(cmd))nv='eticket';
+// Sabre's parsed result (ndc.TicketingCommandParsingResult) beats our command parsing
+if(parsed&&parsed.ticketNo){
+nv='eticket';
+tk=ctFindTicket(parsed.ticketNo)||{ticketNo:parsed.ticketNo,baseNo:parsed.ticketNo,paxName:''};
+if(parsed.ndc&&!tk.isNDC){tk.isNDC=true;tk.type=tk.isEMD?'ndc-emd':'ndc';}
+}
+if(nv==='eticket'){
+var ti={ticketNo:tk?tk.ticketNo:'',paxName:(tk&&tk.paxName)||b.traveller||'',pnr:b.pnr||''};
+// Ticket not in this PNR's data (e.g. no PNR open): fall back to the response text, not the DOM
+if(screen&&(!ti.ticketNo||!ti.pnr)){
+var sT=screen.match(/TKT:(\d{13})(?:\/(\d{1,3}))?/);if(sT&&!ti.ticketNo)ti.ticketNo=sT[2]?conjFormat(sT[1],sT[2]):sT[1];
+var sN=screen.match(/NAME:([^\n]+?)(?:\s{3,}|\n)/);if(sN&&!b.traveller)ti.paxName=sN[1].trim();
+var sP=screen.match(/PNR:([A-Z0-9]{6})/);if(sP&&!ti.pnr)ti.pnr=sP[1];
+}
+b.ticketInfo=ti;b.hasEticket=true;
+}else{b.hasEticket=false;cameFromTicketList=false;if(openPopup==='ctTicketPanel')closeAllPopups();}
+currentTicketView=nv;updateAll();
+if(nv==='list'||nv==='eticket')ctOpenTicketPanel();
+}
+// ── Quote Schedules (built in; reads Sabre's structured availability) ────────
+// Source: air.MultiAirAvailabilityRs in the availability command response.
+// Every leg carries its own dates/times, cities, operator, aircraft and minutes.
+var QS={avail:null,sel:{},view:'avail',min:false,
+cart:(window.__ctQsCart=window.__ctQsCart||[]),
+cols:(window.__ctQsCols=window.__ctQsCols||{duration:true,aircraft:false,price:false,notes:false,optionLabels:false})};
+var QS_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var QS_DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function qsEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function qsDay(iso){var m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null;}
+function qsFmtDate(iso){var t=qsDay(iso);if(t===null)return '';var d=new Date(t);return QS_DOW[d.getUTCDay()]+' '+String(d.getUTCDate()).padStart(2,'0')+' '+QS_MON[d.getUTCMonth()];}
+function qsTime(iso){var m=String(iso||'').match(/T(\d{2}):(\d{2})/);return m?m[1]+':'+m[2]:'';}
+function qsMins(iso){var t=qsDay(iso),m=String(iso||'').match(/T(\d{2}):(\d{2})/);return (t!==null&&m)?t/60000+(+m[1])*60+(+m[2]):null;}
+function qsDur(min){min=Math.round(min||0);if(min<=0)return '';var h=Math.floor(min/60),m=min%60;return h?(h+'h '+String(m).padStart(2,'0')+'m'):(m+'m');}
+function qsED(o){return (o&&o.EncodeDecodeElement)||{};}
+function qsCity(loc){var e=qsED(loc);return ctTxt(e.City)||ctTxt(e.Code);}
+function qsLeg(fs){
+var mk=fs.MarketingAirline||{},op=fs.OperatingAirline||null;
+var mkC=ctTxt(qsED(mk).Code),opC=op?ctTxt(qsED(op).Code):'';
+var shared=opC&&opC!==mkC;
+return {airline:mkC,flightNo:ctTxt(mk.FlightNumber)||ctTxt(fs.FlightNumber),
+opCode:shared?opC:'',opName:shared?(ctTxt(qsED(op).SimplyDecoded)||opC):'',
+fromCode:ctTxt(qsED(fs.OriginLocation).Code),fromCity:qsCity(fs.OriginLocation),
+toCode:ctTxt(qsED(fs.DestinationLocation).Code),toCity:qsCity(fs.DestinationLocation),
+dep:ctTxt(fs.DepartureDateTime),arr:ctTxt(fs.ArrivalDateTime),
+elapsed:parseInt(ctTxt(fs.ElapsedTime),10)||0,
+ttt:parseInt(ctTxt(fs.FlightDetails&&fs.FlightDetails.TotalTravelTime),10)||0,
+aircraft:ctTxt(qsED(fs.Equipment).SimplyDecoded)||ctTxt(qsED(fs.Equipment).Code),
+stops:parseInt(ctTxt(fs.StopQuantity),10)||0,
+cancelled:ctTxt(fs.FlightDetails&&fs.FlightDetails.Canceled)==='true'};
+}
+function qsOption(odo,ctx){
+var legs=ctArr(odo&&odo.FlightSegment).map(qsLeg).filter(function(l){return l.dep;});
+if(!legs.length)return null;
+ctx=ctx||{};
+// Duration fallbacks when ElapsedTime is missing:
+// 1) single-leg option: FlightDetails.TotalTravelTime
+// 2) leg between the requested origin/destination: local times adjusted by Sabre's TimeZoneDifference
+legs.forEach(function(l){
+if(!l.elapsed&&legs.length===1&&l.ttt)l.elapsed=l.ttt;
+if(!l.elapsed&&ctx.tz!==null&&l.fromCode===ctx.from&&l.toCode===ctx.to){var m=qsMins(l.arr)-qsMins(l.dep)-ctx.tz*60;if(m>0)l.elapsed=m;}
+});
+var total=0,conns=[],d0=qsDay(legs[0].dep),gap=false;
+legs.forEach(function(l,i){
+if(!l.elapsed)gap=true;
+total+=l.elapsed;
+if(i>0){var c=qsMins(l.dep)-qsMins(legs[i-1].arr);c=c>0?c:0;conns.push(c);total+=c;}
+l.arrDays=Math.round((qsDay(l.arr)-d0)/86400000)||0;
+});
+// Whole journey between requested points: timezone-adjusted end-to-end is exact
+var last=legs[legs.length-1];
+if(ctx.tz!==null&&legs[0].fromCode===ctx.from&&last.toCode===ctx.to){var tt=qsMins(last.arr)-qsMins(legs[0].dep)-ctx.tz*60;if(tt>0)total=tt;}
+else if(gap)total=0;
+return {key:legs.map(function(l){return l.airline+l.flightNo+'@'+l.dep;}).join('|'),
+line:ctTxt(odo.RPH),date:legs[0].dep,legs:legs,conns:conns,total:total,price:'',notes:''};
+}
+function qsStoreAvail(sm){
+ctArr(sm['air.MultiAirAvailabilityRs']).forEach(function(m){
+ctArr(m&&m.AirAvailabilityRs).forEach(function(r){
+var od=(r&&r.OriginDestinationOptions)||{};
+var key=ctTxt(qsED(od.RequestedOrigin).Code)+'-'+ctTxt(qsED(od.RequestedDestination).Code)+'-'+ctTxt(od.TargetDepartureDate).slice(0,10);
+var tzRaw=ctTxt(od.TimeZoneDifference),tz=/^-?\d+(\.\d+)?$/.test(tzRaw)?parseFloat(tzRaw):null;
+var ctx={from:ctTxt(qsED(od.RequestedOrigin).Code),to:ctTxt(qsED(od.RequestedDestination).Code),tz:tz};
+var opts=ctArr(od.OriginDestinationOption).map(function(o){return qsOption(o,ctx);}).filter(Boolean);
+if(!opts.length)return;
+// Same request (e.g. paging down) merges; a new request replaces
+if(!QS.avail||QS.avail.key!==key){
+QS.avail={key:key,from:qsCity(od.RequestedOrigin),fromCode:ctTxt(qsED(od.RequestedOrigin).Code),
+to:qsCity(od.RequestedDestination),toCode:ctTxt(qsED(od.RequestedDestination).Code),
+date:ctTxt(od.TargetDepartureDate),options:[]};QS.sel={};
+}
+var seen={};QS.avail.options.forEach(function(o){seen[o.key]=1;});
+opts.forEach(function(o){if(!seen[o.key]){seen[o.key]=1;QS.avail.options.push(o);}});
+});
+});
+if(document.getElementById('ctQsPanel')&&QS.view==='avail')qsRender();
+}
+
+function qsLegLine(l){
+var day=l.arrDays>0?'<span class="ctqs-chip">+'+l.arrDays+'</span>':'';
+return '<span class="ctqs-f">'+qsEsc(l.airline+' '+l.flightNo)+'</span>'
++'<span class="ctqs-t">'+qsTime(l.dep)+' '+qsEsc(l.fromCode)+' &rarr; '+qsTime(l.arr)+' '+qsEsc(l.toCode)+day+'</span>'
++'<span class="ctqs-d">'+qsDur(l.elapsed)+'</span>'
++(l.opCode?'<span class="ctqs-op">op '+qsEsc(l.opCode)+'</span>':'')
++(l.cancelled?'<span class="ctqs-warn">Cancelled</span>':'');
+}
+function qsOptionRows(o,lead,ctrls){
+var h='';
+o.legs.forEach(function(l,li){
+h+='<div class="ctqs-row'+(li===0?' ctqs-first':'')+'">'+(li===0?lead:'<span class="ctqs-lead"></span>')
++qsLegLine(l)+(li===0&&ctrls?ctrls:'')+'</div>';
+if(li<o.legs.length-1)h+='<div class="ctqs-conn"><span class="ctqs-lead"></span>Connect '+qsEsc(l.toCode)+' '+qsDur(o.conns[li])+'</div>';
+});
+if(o.legs.length>1)h+='<div class="ctqs-conn"><span class="ctqs-lead"></span>Total '+qsDur(o.total)+'</div>';
+return h;
+}
+function qsRenderAvail(){
+var a=QS.avail;
+if(!a||!a.options.length)return '<div class="ctqs-empty">Run an availability command (e.g. 110JANMELLAX). Results appear here automatically, including when you page down.</div>';
+var h='<div class="ctqs-sub">'+qsEsc(a.from)+' ('+qsEsc(a.fromCode)+') &rarr; '+qsEsc(a.to)+' ('+qsEsc(a.toCode)+') &middot; '+qsFmtDate(a.date)+'</div><div class="ctqs-list">';
+a.options.forEach(function(o,i){
+var inCart=QS.cart.some(function(c){return c.key===o.key;});
+var lead='<span class="ctqs-lead"><input type="checkbox" data-qs="sel" data-i="'+i+'"'+(QS.sel[i]?' checked':'')+(inCart?' disabled title="Already in cart"':'')+'/>'
++'<span class="ctqs-n">'+qsEsc(o.line||i+1)+'</span><span class="ctqs-dt">'+qsFmtDate(o.date)+'</span></span>';
+h+=qsOptionRows(o,lead,inCart?'<span class="ctqs-incart">In cart</span>':'');
+});
+return h+'</div>';
+}
+function qsColToggle(k,label){return '<label class="ctqs-col"><input type="checkbox" data-qs="col" data-k="'+k+'"'+(QS.cols[k]?' checked':'')+'/> '+label+'</label>';}
+function qsRenderCart(){
+var h='<div class="ctqs-cols">'+qsColToggle('duration','Duration')+qsColToggle('aircraft','Aircraft')+qsColToggle('price','Price')+qsColToggle('notes','Notes')+qsColToggle('optionLabels','Option numbers')
++'<button class="ctqs-btn2" data-qs="clear" style="margin-left:auto">Clear all</button></div><div class="ctqs-list">';
+if(!QS.cart.length)return h+'<div class="ctqs-empty">Cart is empty. Tick options on the Availability tab and add them.</div></div>';
+QS.cart.forEach(function(o,i){
+var lead='<span class="ctqs-lead"><span class="ctqs-n">'+(i+1)+'</span><span class="ctqs-dt">'+qsFmtDate(o.date)+'</span></span>';
+var ctrls='<span class="ctqs-ctrls">'+(i>0?'<button class="ctqs-ic" data-qs="up" data-i="'+i+'">&uarr;</button>':'')
++(i<QS.cart.length-1?'<button class="ctqs-ic" data-qs="down" data-i="'+i+'">&darr;</button>':'')
++'<button class="ctqs-del" data-qs="del" data-i="'+i+'">Remove</button></span>';
+h+=qsOptionRows(o,lead,ctrls);
+if(QS.cols.price||QS.cols.notes){
+h+='<div class="ctqs-row"><span class="ctqs-lead"></span>'
++(QS.cols.price?'<input class="ctqs-in" style="width:90px" placeholder="Price" data-qs="price" data-i="'+i+'" value="'+qsEsc(o.price)+'"/>':'')
++(QS.cols.notes?'<input class="ctqs-in" style="flex:1" placeholder="Notes" data-qs="notes" data-i="'+i+'" value="'+qsEsc(o.notes)+'"/>':'')
++'</div>';
+}
+});
+return h+'</div>';
+}
+function qsRender(){
+var P=document.getElementById('ctQsPanel');if(!P)return;
+var list=P.querySelector('.ctqs-list'),st=list?list.scrollTop:0;
+var selCnt=Object.keys(QS.sel).filter(function(k){return QS.sel[k];}).length;
+var nAvail=QS.avail?QS.avail.options.length:0;
+P.innerHTML='<div class="ctqs-hdr" data-qs="drag"><b>&#128467; Quote Schedules</b><span>'
++'<span class="ctqs-x" data-qs="min" title="Minimise">&#8722;</span><span class="ctqs-x" data-qs="close" title="Close" style="font-size:18px">&times;</span></span></div>'
++(QS.min?'':'<div class="ctqs-tabs"><div class="ctqs-tab'+(QS.view==='avail'?' on':'')+'" data-qs="tab" data-v="avail">Availability ('+nAvail+')</div>'
++'<div class="ctqs-tab'+(QS.view==='cart'?' on':'')+'" data-qs="tab" data-v="cart">Cart ('+QS.cart.length+')</div></div>'
++(QS.view==='avail'?qsRenderAvail():qsRenderCart())
++'<div class="ctqs-foot"><span class="ctqs-st">'+(QS.view==='avail'?'Tick options, then add to cart.':'Reorder, edit, then copy.')+'</span>'
++(QS.view==='avail'?'<button class="ctqs-btn" data-qs="add">Add selected ('+selCnt+')</button>':'<button class="ctqs-btn" data-qs="copy">Copy ('+QS.cart.length+')</button>')+'</div>');
+var nl=P.querySelector('.ctqs-list');if(nl)nl.scrollTop=st;
+}
+function qsStatus(msg,col){var s=document.querySelector('#ctQsPanel .ctqs-st');if(s){s.textContent=msg;s.style.color=col||'#9ca3af';}}
+
+function qsBuildHTML(){
+var c=QS.cols,TD='padding:8px 10px;font-size:11px;line-height:1.6;vertical-align:top;word-wrap:break-word;';
+var cols=3+(c.duration?1:0)+(c.aircraft?1:0)+(c.price?1:0)+(c.notes?1:0);
+var w=90+90+260+(c.duration?70:0)+(c.aircraft?120:0)+(c.price?80:0)+(c.notes?120:0);
+var h='<div style="width:'+w+'px;font-family:Arial,sans-serif">'
++'<p style="font-size:15px;font-weight:bold;color:#00434e;margin:0 0 12px">Flight Schedule Options</p>'
++'<table style="border-collapse:collapse;width:'+w+'px;table-layout:fixed;font-family:Arial,sans-serif;font-size:12px">'
++'<thead><tr style="background:#00434e;color:#fff">'
++'<th style="padding:9px 10px;text-align:left;width:90px">Date</th><th style="padding:9px 10px;text-align:left;width:90px">Flight</th><th style="padding:9px 10px;text-align:left;width:260px">Route</th>'
++(c.duration?'<th style="padding:9px 10px;text-align:left;width:70px">Duration</th>':'')
++(c.aircraft?'<th style="padding:9px 10px;text-align:left;width:120px">Aircraft</th>':'')
++(c.price?'<th style="padding:9px 10px;text-align:left;width:80px">Price</th>':'')
++(c.notes?'<th style="padding:9px 10px;text-align:left;width:120px">Notes</th>':'')
++'</tr></thead><tbody>';
+QS.cart.forEach(function(o,i){
+var bg=i%2?'#f0f9fa':'#fff',last=o.legs.length-1;
+if(c.optionLabels)h+='<tr style="background:'+bg+'"><td colspan="'+cols+'" style="padding:6px 10px 0;font-size:10px;font-weight:bold;color:#00434e;border-top:2px solid #d1d5db">Option '+(i+1)+'</td></tr>';
+o.legs.forEach(function(l,li){
+var showDate=li===0||qsDay(l.dep)!==qsDay(o.legs[li-1].dep);
+var arrNote=l.arrDays>0?' <span style="background:#fef3c7;color:#92400e;font-size:9px;padding:0 3px;border-radius:3px">'+qsFmtDate(l.arr)+'</span>':'';
+var op=l.opCode?'<br><span style="color:#9ca3af;font-size:10px;font-weight:400">Operated by '+qsEsc(l.opName)+'</span>':'';
+var bb=(li===last&&o.legs.length===1)?'border-bottom:2px solid #d1d5db;':'';
+h+='<tr style="background:'+bg+'">'
++'<td style="'+TD+bb+'font-weight:bold">'+(showDate?qsFmtDate(l.dep):'')+'</td>'
++'<td style="'+TD+bb+'color:#00434e;font-weight:700">'+qsEsc(l.airline+' '+l.flightNo)+op+'</td>'
++'<td style="'+TD+bb+'">Dep <b>'+qsEsc(l.fromCity)+' ('+qsEsc(l.fromCode)+')</b> '+qsTime(l.dep)
++'<br>Arr <b>'+qsEsc(l.toCity)+' ('+qsEsc(l.toCode)+')</b> '+qsTime(l.arr)+arrNote+'</td>'
++(c.duration?'<td style="'+TD+bb+'">'+qsDur(l.elapsed)+'</td>':'')
++(c.aircraft?'<td style="'+TD+bb+'">'+qsEsc(l.aircraft)+'</td>':'')
++(c.price?'<td style="'+TD+bb+'color:#ff2e5f;font-weight:700">'+(li===0?qsEsc(o.price):'')+'</td>':'')
++(c.notes?'<td style="'+TD+bb+'">'+(li===0?qsEsc(o.notes):'')+'</td>':'')
++'</tr>';
+if(li<last)h+='<tr style="background:'+bg+'"><td></td><td colspan="'+(cols-1)+'" style="padding:2px 10px 6px;font-size:10px;color:#6b7280;font-style:italic">Connection in '+qsEsc(l.toCity)+': '+qsDur(o.conns[li])+'</td></tr>';
+});
+if(o.legs.length>1)h+='<tr style="background:'+bg+'"><td style="border-bottom:2px solid #d1d5db"></td><td colspan="'+(cols-1)+'" style="padding:2px 10px 8px;font-size:10px;color:#00434e;font-weight:bold;border-bottom:2px solid #d1d5db">Total journey: '+qsDur(o.total)+'</td></tr>';
+});
+return h+'</tbody></table><p style="font-size:11px;color:#9ca3af;margin:10px 0 0">Subject to availability at time of booking.</p></div>';
+}
+function qsBuildText(){
+var out=['Flight Schedule Options',''];
+QS.cart.forEach(function(o,i){
+if(QS.cols.optionLabels)out.push('Option '+(i+1));
+o.legs.forEach(function(l,li){
+out.push(qsFmtDate(l.dep)+'  '+l.airline+' '+l.flightNo+'  '+l.fromCity+' ('+l.fromCode+') '+qsTime(l.dep)+' > '+l.toCity+' ('+l.toCode+') '+qsTime(l.arr)
++(l.arrDays>0?' ('+qsFmtDate(l.arr)+')':'')+(QS.cols.duration?'  '+qsDur(l.elapsed):'')+(l.opCode?'  Operated by '+l.opName:'')
++(QS.cols.aircraft?'  '+l.aircraft:''));
+if(li<o.legs.length-1)out.push('   Connection in '+l.toCity+': '+qsDur(o.conns[li]));
+});
+if(o.legs.length>1)out.push('   Total journey: '+qsDur(o.total));
+if(QS.cols.price&&o.price)out.push('   Price: '+o.price);
+if(QS.cols.notes&&o.notes)out.push('   Notes: '+o.notes);
+out.push('');
+});
+out.push('Subject to availability at time of booking.');
+return out.join('\n');
+}
+
+function qsInjectStyle(){
+if(document.getElementById('ctQsStyle'))return;
+var st=document.createElement('style');st.id='ctQsStyle';
+st.textContent='#ctQsPanel{position:fixed;top:16px;right:16px;width:660px;max-height:480px;background:#fff;border:1.5px solid #e3eaeb;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.2);z-index:1000004;font-family:Aptos,Arial,sans-serif;font-size:12px;display:flex;flex-direction:column;overflow:hidden}'
++'.ctqs-hdr{background:#00434e;color:#fff;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;cursor:move;user-select:none;flex-shrink:0}'
++'.ctqs-x{cursor:pointer;margin-left:10px;font-size:14px;opacity:.85}.ctqs-x:hover{opacity:1}'
++'.ctqs-tabs{display:flex;border-bottom:1px solid #e3eaeb;flex-shrink:0}.ctqs-tab{padding:6px 12px;font-size:11px;cursor:pointer;color:#6b7280;border-bottom:2px solid transparent}.ctqs-tab.on{color:#00434e;font-weight:700;border-bottom-color:#ff2e5f}'
++'.ctqs-sub{padding:6px 12px;background:#f2f7f8;color:#00434e;font-weight:700;font-size:11px;border-bottom:1px solid #e3eaeb;flex-shrink:0}'
++'.ctqs-list{overflow-y:auto;flex:1;min-height:0}.ctqs-empty{padding:22px;text-align:center;color:#9ca3af}'
++'.ctqs-row{display:flex;align-items:center;gap:8px;padding:4px 10px;font-family:Consolas,Menlo,monospace;font-size:11px}.ctqs-row:hover{background:#f2f7f8}.ctqs-first{border-top:1px solid #edf2f3}'
++'.ctqs-conn{display:flex;gap:8px;padding:0 10px 3px;font-size:10px;color:#6b7280;font-style:italic}'
++'.ctqs-lead{display:flex;align-items:center;gap:6px;width:120px;flex-shrink:0}.ctqs-n{color:#9ca3af;width:18px}.ctqs-dt{font-weight:700;color:#00434e}'
++'.ctqs-f{font-weight:700;color:#00434e;width:64px;flex-shrink:0}.ctqs-t{width:170px;flex-shrink:0;white-space:nowrap}.ctqs-d{color:#6b7280;width:58px;flex-shrink:0}'
++'.ctqs-op{color:#9ca3af;font-size:10px}.ctqs-warn{color:#cc1a45;font-size:10px;font-style:italic}.ctqs-incart{margin-left:auto;color:#28a745;font-size:10px;font-family:Aptos,Arial,sans-serif}'
++'.ctqs-chip{background:#fef3c7;color:#92400e;font-size:9px;padding:0 3px;border-radius:3px;margin-left:3px}'
++'.ctqs-ctrls{margin-left:auto;display:flex;gap:4px;font-family:Aptos,Arial,sans-serif}.ctqs-ic,.ctqs-del{border:1px solid #e3eaeb;background:#fff;border-radius:4px;cursor:pointer;font-size:10px;padding:1px 6px}.ctqs-del{color:#ff2e5f}'
++'.ctqs-cols{padding:6px 10px;background:#f2f7f8;border-bottom:1px solid #e3eaeb;display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex-shrink:0}.ctqs-col{font-size:11px;color:#6b7280}'
++'.ctqs-in{font-size:11px;padding:3px 6px;border:1px solid #e3eaeb;border-radius:4px;font-family:Aptos,Arial,sans-serif}'
++'.ctqs-foot{padding:6px 10px;background:#fafafa;border-top:1px solid #e3eaeb;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}.ctqs-st{font-size:11px;color:#9ca3af}'
++'.ctqs-btn{background:#ff2e5f;color:#fff;border:none;padding:5px 12px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:700}.ctqs-btn2{background:#f5f5f5;color:#555;border:1px solid #ddd;padding:3px 10px;border-radius:5px;cursor:pointer;font-size:11px}';
+document.head.appendChild(st);
+}
+window.__ctQs=QS; // console: __ctQs.avail.options to inspect
+function ctOpenQuoteSchedules(){
+var ex=document.getElementById('ctQsPanel');if(ex){ex.remove();return;}
+qsInjectStyle();
+var P=document.createElement('div');P.id='ctQsPanel';document.body.appendChild(P);
+QS.view=(QS.avail&&QS.avail.options.length)||!QS.cart.length?'avail':'cart';qsRender();
+P.addEventListener('click',function(e){
+var t=e.target.closest('[data-qs]');if(!t)return;var a=t.getAttribute('data-qs'),i=parseInt(t.getAttribute('data-i'),10);
+if(a==='close'){P.remove();return;}
+if(a==='min'){QS.min=!QS.min;qsRender();return;}
+if(a==='tab'){QS.view=t.getAttribute('data-v');qsRender();return;}
+if(a==='add'){if(!QS.avail)return;QS.avail.options.forEach(function(o,k){if(QS.sel[k]&&!QS.cart.some(function(c){return c.key===o.key;}))QS.cart.push(JSON.parse(JSON.stringify(o)));});QS.sel={};QS.view='cart';qsRender();return;}
+if(a==='up'||a==='down'){var j=i+(a==='up'?-1:1);if(j<0||j>=QS.cart.length)return;var tmp=QS.cart[i];QS.cart[i]=QS.cart[j];QS.cart[j]=tmp;qsRender();return;}
+if(a==='del'){QS.cart.splice(i,1);qsRender();return;}
+if(a==='clear'){if(QS.cart.length&&confirm('Clear the whole cart?')){QS.cart.length=0;qsRender();}return;}
+if(a==='copy'){
+if(!QS.cart.length){qsStatus('Cart is empty.','#ff2e5f');return;}
+writeRichClipboard(qsBuildHTML(),qsBuildText()).then(function(){qsStatus('Copied!','#28a745');setTimeout(function(){qsStatus('Reorder, edit, then copy.');},2500);});
+}
+});
+P.addEventListener('change',function(e){
+var t=e.target,a=t.getAttribute('data-qs'),i=parseInt(t.getAttribute('data-i'),10);
+if(a==='sel'){QS.sel[i]=t.checked;qsRender();}
+else if(a==='col'){QS.cols[t.getAttribute('data-k')]=t.checked;qsRender();}
+else if(a==='price'&&QS.cart[i])QS.cart[i].price=t.value;
+else if(a==='notes'&&QS.cart[i])QS.cart[i].notes=t.value;
+});
+// Drag by header (listeners removed when the panel closes)
+P.addEventListener('mousedown',function(e){
+var h=e.target.closest('[data-qs="drag"]');if(!h||e.target.closest('.ctqs-x'))return;
+e.preventDefault();var sx=e.clientX,sy=e.clientY,ox=P.offsetLeft,oy=P.offsetTop;
+function mv(ev){P.style.left=(ox+ev.clientX-sx)+'px';P.style.top=(oy+ev.clientY-sy)+'px';P.style.right='auto';}
+function up(){document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);}
+document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
+});
+}
+
+// ── NDC Change Quote (built in; reads Sabre's structured exchange shopping) ──
+// Source: exchange.ExchangeShoppingResponse in NGV://EXCHANGESHOP_NDC/FLIGHT.
+// Each option = one complete itinerary (all directions) with ONE price difference,
+// so return changes are always priced as a pair. KEEP legs = unchanged flights.
+var NDC={res:null,sel:{},view:'res',min:false,picks:[],_pickLabels:[],_groups:[],showConn:false,fBrand:'',sort:'dep',merchAll:0,
+cart:(window.__ctNdcCart=window.__ctNdcCart||[])};
+function nX(o,k){return o?o['exchange.'+k]:undefined;}
+function nAmt(o){return o?(parseFloat(ctTxt(o['d.Amount']))||0):0;}
+function nFlt(s){return s.carrier+' '+s.flightNo;}
+function nOptKey(o){return o.legs.map(function(l){return l.type+':'+l.segs.map(function(s){return nFlt(s)+'@'+s.dep+'#'+s.brand;}).join('+');}).join('|');}
+function ndcStore(sm){
+var r=ctArr(sm['exchange.ExchangeShoppingResponse'])[0];if(!r)return;
+var segs={};
+ctArr(nX(r,'Segments')).forEach(function(s){
+var dep=nX(s,'Departure')||{},arr=nX(s,'Arrival')||{},c=nX(s,'Carrier')||{};
+segs[ctTxt(nX(s,'Id'))]={carrier:ctTxt(nX(c,'Marketing')),flightNo:ctTxt(nX(c,'MarketingFlightNumber')),
+opCarrier:ctTxt(nX(c,'Operating')),from:ctTxt(nX(dep,'Airport')),to:ctTxt(nX(arr,'Airport')),
+dep:ctTxt(nX(dep,'DateTime')),arr:ctTxt(nX(arr,'DateTime'))};
+});
+var sum=nX(r,'Summary')||{};
+var pax=parseInt(ctTxt(nX(sum,'NumberOfPassengers')),10)||1;
+var sumLegs=ctArr(nX(sum,'Legs')).map(function(l){return {from:ctTxt(nX(l,'Departure')),to:ctTxt(nX(l,'Arrival')),date:ctTxt(nX(l,'Date')),type:ctTxt(nX(l,'Type'))};});
+var opts=[],seen={};
+ctArr(nX(r,'Solutions')).forEach(function(sol){
+var ods=ctArr(nX(sol,'OriginDestinationInfo'));
+ctArr(nX(sol,'Fares')).forEach(function(f){
+// Fare type per sector (SegmentDetails.SegmentNumber = SegmentRefs.SegmentNumber)
+var sb={};
+ctArr(nX(f,'SegmentDetails')).forEach(function(sd){
+var pb=ctArr(nX(sd,'PassengerBookingDetails'))[0]||{};
+sb[ctTxt(nX(sd,'SegmentNumber'))]={brand:ctTxt(nX(pb,'BrandName')),cabin:ctTxt(nX(pb,'CabinName')),rbd:ctTxt(nX(pb,'BookingClass'))};
+});
+var legs=ods.map(function(od){
+return {type:(ctTxt(nX(od,'Type'))||'EXCHANGE').toUpperCase(),from:ctTxt(nX(od,'DepartureAirport')),to:ctTxt(nX(od,'ArrivalAirport')),
+segs:ctArr(nX(od,'SegmentRefs')).map(function(sr){
+var s=segs[ctTxt(nX(sr,'SegmentRefId'))]||{},b=sb[ctTxt(nX(sr,'SegmentNumber'))]||{};
+return {carrier:s.carrier||'',flightNo:s.flightNo||'',from:s.from||'',to:s.to||'',dep:s.dep||'',arr:s.arr||'',brand:b.brand||'',cabin:b.cabin||'',rbd:b.rbd||''};
+}).filter(function(s){return s.dep;})};
+});
+var tpd=nX(f,'TotalPriceDifference')||{},gt=nX(tpd,'GrandTotalDifference'),dt=ctTxt(nX(tpd,'DifferenceType'));
+var amt=nAmt(gt);if(/refund|residual|credit/i.test(dt)&&amt>0)amt=-amt;
+var o={legs:legs,diff:amt,cur:(gt&&ctTxt(gt['d.Currency']))||'AUD',diffType:dt,merch:NDC.merchAll,pax:pax};
+o.key=nOptKey(o);
+if(!seen[o.key]){seen[o.key]=1;opts.push(o);}
+});
+});
+if(!opts.length)return;
+NDC.res={legs:sumLegs,pax:pax,options:opts};NDC.sel={};NDC.picks=[];NDC._pickLabels=[];NDC.showConn=false;NDC.fBrand='';
+if(document.getElementById('ctNdcPanel')&&NDC.view==='res')ndcRender();
+}
+// Fare type label: Economy shows brand only (e.g. "Flex", "RED eDeal"); other cabins keep the cabin
+function ndcBrand(s){
+var b=String(s.brand||''),c=String(s.cabin||'');
+if(/^economy$/i.test(c)||(!c&&/^economy\b/i.test(b)))return b.replace(/^economy\s+/i,'')||b;
+return (c&&b.toLowerCase().indexOf(c.toLowerCase())<0)?(b?b+' ('+c+')':c):b;
+}
+function ndcTotal(o){return (o.diff||0)+(parseFloat(o.merch)||0);}
+function ndcMoney(o,v){return o.cur+' '+(v<0?'-':'')+Math.abs(v).toFixed(2);}
+function ndcLegLabel(l){return l.segs.map(nFlt).join(' + ')+' '+qsTime(l.segs[0].dep);}
+function ndcLegsHTML(o){
+return o.legs.map(function(l){
+if(l.type==='KEEP')return '<div class="ctn-keep">No change: '+l.segs.map(function(s){return qsEsc(nFlt(s))+' '+qsFmtDate(s.dep);}).join(', ')+' ('+qsEsc(l.from)+'&rarr;'+qsEsc(l.to)+')</div>';
+return l.segs.map(function(s){
+var dd=Math.round((qsDay(s.arr)-qsDay(s.dep))/86400000)||0;
+return '<div class="ctn-seg"><span class="ctqs-f">'+qsEsc(nFlt(s))+'</span><span class="ctn-dt">'+qsFmtDate(s.dep)+'</span>'
++'<span class="ctqs-t">'+qsTime(s.dep)+' '+qsEsc(s.from)+' &rarr; '+qsTime(s.arr)+' '+qsEsc(s.to)+(dd>0?'<span class="ctqs-chip">+'+dd+'</span>':'')+'</span>'
++'<span class="ctn-br">'+qsEsc(ndcBrand(s))+'</span></div>';
+}).join('');
+}).join('');
+}
+function ndcRowHTML(o,lead,right){return '<div class="ctn-row"><div class="ctn-lead">'+lead+'</div><div class="ctn-legs">'+ndcLegsHTML(o)+'</div><div class="ctn-right">'+right+'</div></div>';}
+function ndcMerchInput(where,i,o){return '<input class="ctn-m" type="number" step="1" min="0" title="Merch (added silently)" data-ndc="merch" data-w="'+where+'" data-i="'+i+'" value="'+(parseFloat(o.merch)||0)+'"/>';}
+// Picker: choose each changed direction in turn (like Sabre), then the fare options.
+// Nonstop shown by default when any exist; connections behind a toggle.
+function ndcExIdx(){return NDC.res?NDC.res.options[0].legs.map(function(l,k){return l.type==='EXCHANGE'?k:-1;}).filter(function(k){return k>=0;}):[];}
+function ndcLegKey(l){return l?l.segs.map(function(s){return nFlt(s)+'@'+s.dep;}).join('+'):'';}
+function ndcBase(){
+var E=ndcExIdx();
+return NDC.res.options.map(function(o,i){return {o:o,i:i};}).filter(function(x){
+for(var s=0;s<NDC.picks.length;s++){if(ndcLegKey(x.o.legs[E[s]])!==NDC.picks[s])return false;}
+if(NDC.fBrand&&!x.o.legs.some(function(l){return l.type==='EXCHANGE'&&l.segs.some(function(sg){return sg.brand===NDC.fBrand;});}))return false;
+return true;
+});
+}
+function ndcLegLine(l){
+var s0=l.segs[0],sN=l.segs[l.segs.length-1];
+var dd=Math.round((qsDay(sN.arr)-qsDay(s0.dep))/86400000)||0;
+var via=l.segs.length>1?l.segs.slice(0,-1).map(function(s){return s.to;}).join(', '):'';
+return '<span class="ctqs-f" style="width:auto;min-width:64px">'+qsEsc(l.segs.map(nFlt).join(' + '))+'</span><span class="ctn-dt">'+qsFmtDate(s0.dep)+'</span>'
++'<span class="ctqs-t">'+qsTime(s0.dep)+' '+qsEsc(s0.from)+' &rarr; '+qsTime(sN.arr)+' '+qsEsc(sN.to)+(dd>0?'<span class="ctqs-chip">+'+dd+'</span>':'')+'</span>'
++(via?'<span class="ctn-via">via '+qsEsc(via)+'</span>':'<span class="ctn-ns">Nonstop</span>');
+}
+function ndcRenderRes(){
+var R=NDC.res;
+if(!R||!R.options.length)return '<div class="ctqs-empty">Open the NDC exchange shopping results for the booking. Options appear here automatically.</div>';
+var E=ndcExIdx(),step=NDC.picks.length,first=R.options[0];
+var h='<div class="ctqs-sub">'+R.legs.map(function(l){return (l.type==='KEEP'?'Keep ':'Change ')+qsEsc(l.from)+'&rarr;'+qsEsc(l.to)+' '+qsFmtDate(l.date);}).join(' &middot; ')+(R.pax>1?' &middot; '+R.pax+' travellers':'')+'</div>';
+// Breadcrumb of picks
+h+='<div class="ctn-crumbs">';
+E.forEach(function(k,s){
+var l=first.legs[k],lbl=qsEsc(l.from)+'&rarr;'+qsEsc(l.to);
+if(s<step){var chosen=NDC._pickLabels[s]||'';h+='<span class="ctn-crumb done" data-ndc="back" data-s="'+s+'" title="Change">'+(s+1)+'. '+lbl+': '+qsEsc(chosen)+' &#9998;</span>';}
+else h+='<span class="ctn-crumb'+(s===step?' on':'')+'">'+(s+1)+'. '+lbl+'</span>';
+});
+h+='<span class="ctn-crumb'+(step===E.length?' on':'')+'">'+(E.length+1)+'. Fare</span></div>';
+// Toolbar: fare type, sort, merch
+var brands={};R.options.forEach(function(o){o.legs.forEach(function(l){if(l.type==='EXCHANGE')l.segs.forEach(function(s){if(s.brand)brands[s.brand]=1;});});});
+h+='<div class="ctqs-cols"><select class="ctn-sel" data-ndc="fbrand"><option value="">Fare type: all</option>'+Object.keys(brands).sort().map(function(b){return '<option'+(NDC.fBrand===b?' selected':'')+'>'+qsEsc(b)+'</option>';}).join('')+'</select>'
++'<select class="ctn-sel" data-ndc="sort">'+[['dep','Dep time'],['price-asc','Price &uarr;'],['price-desc','Price &darr;']].map(function(s){return '<option value="'+s[0]+'"'+(NDC.sort===s[0]?' selected':'')+'>'+s[1]+'</option>';}).join('')+'</select>'
++'<span style="margin-left:auto;display:flex;align-items:center;gap:4px"><span class="ctqs-col">Merch</span><input id="ctnMerchAll" class="ctn-m" type="number" step="1" min="0" value="'+(NDC.merchAll||0)+'"/>'
++'<button class="ctqs-btn2" data-ndc="applym">Apply</button></span></div><div class="ctqs-list">';
+var base=ndcBase();
+if(!base.length)return h+'<div class="ctqs-empty">No options match. Try "Fare type: all".</div></div>';
+if(step<E.length){
+// Group by this direction's flights
+var k=E[step],g={},order=[];
+base.forEach(function(x){var key=ndcLegKey(x.o.legs[k]);if(!g[key]){g[key]={key:key,leg:x.o.legs[k],min:Infinity,n:0};order.push(key);}var t=ndcTotal(x.o);if(t<g[key].min)g[key].min=t;g[key].n++;});
+var groups=order.map(function(key){return g[key];});
+var ns=groups.filter(function(x){return x.leg.segs.length===1;}),conn=groups.length-ns.length;
+var shown=(ns.length&&!NDC.showConn)?ns:groups;
+if(NDC.sort==='dep')shown.sort(function(a,b){return a.leg.segs[0].dep.localeCompare(b.leg.segs[0].dep);});
+else shown.sort(function(a,b){return NDC.sort==='price-desc'?b.min-a.min:a.min-b.min;});
+NDC._groups=shown;
+shown.forEach(function(x,gi){
+h+='<div class="ctn-row ctn-pick" data-ndc="pick" data-g="'+gi+'"><div class="ctn-legs"><div class="ctn-seg">'+ndcLegLine(x.leg)+'</div></div>'
++'<div class="ctn-right"><span class="ctn-diff">'+x.n+' fare'+(x.n>1?'s':'')+'</span><span class="ctn-tot">from '+ndcMoney(first,x.min)+'</span><span class="ctn-go">&rsaquo;</span></div></div>';
+});
+if(ns.length&&conn)h+='<div class="ctn-more" data-ndc="conn">'+(NDC.showConn?'Hide '+conn+' option'+(conn>1?'s':'')+' with connections':'Show '+conn+' more option'+(conn>1?'s':'')+' with connections')+'</div>';
+return h+'</div>';
+}
+// Final step: fare options for the chosen flights
+var opts=base.slice().sort(function(a,b){return ndcTotal(a.o)-ndcTotal(b.o);});
+opts.forEach(function(x){
+var inCart=NDC.cart.some(function(c){return c.key===x.o.key;});
+var lead='<input type="checkbox" data-ndc="sel" data-i="'+x.i+'"'+(NDC.sel[x.i]?' checked':'')+(inCart?' disabled title="Already in cart"':'')+'/>';
+var right='<span class="ctn-diff" title="Grand total difference">'+ndcMoney(x.o,x.o.diff)+'</span>'+ndcMerchInput('res',x.i,x.o)
++'<span class="ctn-tot">'+ndcMoney(x.o,ndcTotal(x.o))+'</span>'+(inCart?'<span class="ctqs-incart">In cart</span>':'');
+h+=ndcRowHTML(x.o,lead,right);
+});
+return h+'</div>';
+}
+function ndcRenderCart(){
+var h='<div class="ctqs-cols"><span class="ctqs-col">Customer sees the total only (merch is never shown).</span><button class="ctqs-btn2" data-ndc="clear" style="margin-left:auto">Clear all</button></div><div class="ctqs-list">';
+if(!NDC.cart.length)return h+'<div class="ctqs-empty">Cart is empty. Tick options on the Results tab and add them.</div></div>';
+NDC.cart.forEach(function(o,i){
+var lead='<span class="ctqs-n">'+(i+1)+'</span>';
+var right=(i>0?'<button class="ctqs-ic" data-ndc="up" data-i="'+i+'">&uarr;</button>':'')+(i<NDC.cart.length-1?'<button class="ctqs-ic" data-ndc="down" data-i="'+i+'">&darr;</button>':'')
++ndcMerchInput('cart',i,o)+'<span class="ctn-tot">'+ndcMoney(o,ndcTotal(o))+'</span><button class="ctqs-del" data-ndc="del" data-i="'+i+'">Remove</button>';
+h+=ndcRowHTML(o,lead,right);
+});
+return h+'</div>';
+}
+function ndcRender(){
+var P=document.getElementById('ctNdcPanel');if(!P)return;
+var list=P.querySelector('.ctqs-list'),st=list?list.scrollTop:0;
+var selCnt=Object.keys(NDC.sel).filter(function(k){return NDC.sel[k];}).length;
+var nRes=NDC.res?NDC.res.options.length:0;
+P.innerHTML='<div class="ctqs-hdr" data-ndc="drag"><b>&#9992;&#65039; NDC Change Quote</b><span>'
++'<span class="ctqs-x" data-ndc="min" title="Minimise">&#8722;</span><span class="ctqs-x" data-ndc="close" title="Close" style="font-size:18px">&times;</span></span></div>'
++(NDC.min?'':'<div class="ctqs-tabs"><div class="ctqs-tab'+(NDC.view==='res'?' on':'')+'" data-ndc="tab" data-v="res">Results ('+nRes+')</div>'
++'<div class="ctqs-tab'+(NDC.view==='cart'?' on':'')+'" data-ndc="tab" data-v="cart">Cart ('+NDC.cart.length+')</div></div>'
++(NDC.view==='res'?ndcRenderRes():ndcRenderCart())
++'<div class="ctqs-foot"><span class="ctqs-st">'+(NDC.view==='res'?'Pick each flight, then tick fares to add.':'Reorder, adjust merch, then copy.')+'</span>'
++(NDC.view==='res'?'<button class="ctqs-btn" data-ndc="add">Add selected ('+selCnt+')</button>':'<button class="ctqs-btn" data-ndc="copy">Copy ('+NDC.cart.length+')</button>')+'</div>');
+var nl=P.querySelector('.ctqs-list');if(nl)nl.scrollTop=st;
+}
+function ndcStatus(msg,col){var s=document.querySelector('#ctNdcPanel .ctqs-st');if(s){s.textContent=msg;s.style.color=col||'#9ca3af';}}
+function ndcBuildHTML(){
+var TD='padding:8px 10px;font-size:11px;line-height:1.5;vertical-align:top;word-wrap:break-word;';
+var multiPax=NDC.cart.some(function(o){return o.pax>1;});
+var h='<div style="width:640px;font-family:Arial,sans-serif"><p style="font-size:15px;font-weight:bold;color:#00434e;margin:0 0 12px">Flight Change Options</p>'
++'<table style="border-collapse:collapse;width:640px;table-layout:fixed;font-family:Arial,sans-serif;font-size:12px"><thead><tr style="background:#00434e;color:#fff">'
++'<th style="padding:8px 10px;text-align:left;width:85px">Date</th><th style="padding:8px 10px;text-align:left;width:70px">Flight</th>'
++'<th style="padding:8px 10px;text-align:left;width:175px">Route</th><th style="padding:8px 10px;text-align:left;width:150px">Fare type</th>'
++'<th style="padding:8px 10px;text-align:right;width:160px">Additional cost</th></tr></thead><tbody>';
+NDC.cart.forEach(function(o,i){
+var bg=i%2?'#f0f9fa':'#fff',rows=[];
+o.legs.forEach(function(l){
+if(l.type==='KEEP'){rows.push('<td style="'+TD+'color:#6b7280">'+qsFmtDate(l.segs[0]&&l.segs[0].dep)+'</td><td style="'+TD+'color:#6b7280">'+qsEsc(l.segs.map(nFlt).join(' + '))+'</td><td colspan="2" style="'+TD+'color:#6b7280;font-style:italic">'+qsEsc(l.from)+' to '+qsEsc(l.to)+': no change</td>');return;}
+l.segs.forEach(function(s){
+var dd=Math.round((qsDay(s.arr)-qsDay(s.dep))/86400000)||0;
+rows.push('<td style="'+TD+'font-weight:bold">'+qsFmtDate(s.dep)+'</td><td style="'+TD+'color:#00434e;font-weight:700">'+qsEsc(nFlt(s))+'</td>'
++'<td style="'+TD+'">'+qsEsc(s.from)+' '+qsTime(s.dep)+' &rarr; '+qsEsc(s.to)+' '+qsTime(s.arr)+(dd>0?' <span style="background:#fef3c7;color:#92400e;font-size:9px;padding:0 3px;border-radius:3px">'+qsFmtDate(s.arr)+'</span>':'')+'</td>'
++'<td style="'+TD+'">'+qsEsc(ndcBrand(s))+'</td>');
+});
+});
+rows.forEach(function(r,ri){
+var last=ri===rows.length-1,bb=last?'border-bottom:2px solid #d1d5db;':'';
+h+='<tr style="background:'+bg+'">'+r.replace(/<td style="/g,'<td style="'+bb)
++(ri===0?'<td rowspan="'+rows.length+'" style="'+TD+'border-bottom:2px solid #d1d5db;text-align:right;color:#ff2e5f;font-weight:700;font-size:13px">'+ndcMoney(o,ndcTotal(o))+'</td>':'')+'</tr>';
+});
+});
+return h+'</tbody></table><p style="font-size:11px;color:#9ca3af;margin:10px 0 0">'+(multiPax?'Total additional cost for all travellers on the booking. ':'')+'Subject to availability at time of booking.</p></div>';
+}
+function ndcBuildText(){
+var out=['Flight Change Options',''];
+NDC.cart.forEach(function(o,i){
+out.push('Option '+(i+1)+': '+ndcMoney(o,ndcTotal(o)));
+o.legs.forEach(function(l){
+if(l.type==='KEEP'){out.push('  '+l.from+' to '+l.to+': no change ('+l.segs.map(nFlt).join(' + ')+')');return;}
+l.segs.forEach(function(s){out.push('  '+qsFmtDate(s.dep)+'  '+nFlt(s)+'  '+s.from+' '+qsTime(s.dep)+' > '+s.to+' '+qsTime(s.arr)+'  '+ndcBrand(s));});
+});
+out.push('');
+});
+out.push('Subject to availability at time of booking.');
+return out.join('\n');
+}
+function ctOpenNdcQuote(){
+var ex=document.getElementById('ctNdcPanel');if(ex){ex.remove();return;}
+qsInjectStyle();
+if(!document.getElementById('ctNdcStyle')){var st=document.createElement('style');st.id='ctNdcStyle';
+st.textContent='#ctNdcPanel{position:fixed;top:16px;right:16px;width:720px;max-height:500px;background:#fff;border:1.5px solid #e3eaeb;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.2);z-index:1000004;font-family:Aptos,Arial,sans-serif;font-size:12px;display:flex;flex-direction:column;overflow:hidden}'
++'.ctn-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #edf2f3}.ctn-row:hover{background:#f2f7f8}'
++'.ctn-lead{width:22px;flex-shrink:0}.ctn-legs{flex:1;min-width:0}.ctn-right{display:flex;align-items:center;gap:6px;flex-shrink:0}'
++'.ctn-seg{display:flex;gap:8px;font-family:Consolas,Menlo,monospace;font-size:11px;padding:1px 0}.ctn-dt{color:#00434e;font-weight:700;width:78px;flex-shrink:0}'
++'.ctn-br{color:#6b7280;font-family:Aptos,Arial,sans-serif;font-size:10px}.ctn-keep{font-size:10px;color:#9ca3af;font-style:italic;padding:1px 0}'
++'.ctn-diff{font-size:10px;color:#6b7280;width:78px;text-align:right}.ctn-tot{font-weight:700;color:#ff2e5f;width:86px;text-align:right}'
++'.ctn-m{width:46px;font-size:11px;padding:2px 3px;border:1px solid #fca5a5;border-radius:4px;text-align:center;color:#ff2e5f;font-weight:700}'
++'.ctn-sel{font-size:11px;padding:2px 4px;border:1px solid #e3eaeb;border-radius:4px;max-width:170px}'+'.ctn-crumbs{display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #e3eaeb;flex-shrink:0}'+'.ctn-crumb{font-size:10px;padding:2px 8px;border-radius:10px;background:#f5f5f5;color:#9ca3af}.ctn-crumb.on{background:#ff2e5f;color:#fff;font-weight:700}'+'.ctn-crumb.done{background:#f2f7f8;color:#00434e;cursor:pointer;border:1px solid #e3eaeb}'+'.ctn-pick{cursor:pointer}.ctn-go{color:#ff2e5f;font-size:16px;font-weight:700}.ctn-ns{color:#28a745;font-size:10px;font-family:Aptos,Arial,sans-serif}'+'.ctn-via{color:#92400e;background:#fef3c7;font-size:10px;padding:0 4px;border-radius:3px;font-family:Aptos,Arial,sans-serif}'+'.ctn-more{padding:8px 10px;text-align:center;color:#00434e;font-size:11px;font-weight:700;cursor:pointer;border-top:1px solid #edf2f3}.ctn-more:hover{background:#f2f7f8}';
+document.head.appendChild(st);}
+var P=document.createElement('div');P.id='ctNdcPanel';document.body.appendChild(P);
+NDC.view=(NDC.res&&NDC.res.options.length)||!NDC.cart.length?'res':'cart';ndcRender();
+P.addEventListener('click',function(e){
+var t=e.target.closest('[data-ndc]');if(!t)return;var a=t.getAttribute('data-ndc'),i=parseInt(t.getAttribute('data-i'),10);
+if(a==='close'){P.remove();return;}
+if(a==='min'){NDC.min=!NDC.min;ndcRender();return;}
+if(a==='tab'){NDC.view=t.getAttribute('data-v');ndcRender();return;}
+if(a==='pick'){var gr=NDC._groups[parseInt(t.getAttribute('data-g'),10)];if(!gr)return;
+var l=gr.leg;NDC.picks.push(gr.key);NDC._pickLabels.push(l.segs.map(nFlt).join(' + ')+' '+qsTime(l.segs[0].dep));NDC.showConn=false;NDC.sel={};ndcRender();return;}
+if(a==='back'){var sb=parseInt(t.getAttribute('data-s'),10);NDC.picks.length=sb;NDC._pickLabels.length=sb;NDC.showConn=false;NDC.sel={};ndcRender();return;}
+if(a==='conn'){NDC.showConn=!NDC.showConn;ndcRender();return;}
+if(a==='applym'){var v=parseFloat((document.getElementById('ctnMerchAll')||{}).value)||0;NDC.merchAll=v;
+if(NDC.res)NDC.res.options.forEach(function(o){o.merch=v;});ndcRender();return;}
+if(a==='add'){if(!NDC.res)return;var added=0;NDC.res.options.forEach(function(o,k){if(NDC.sel[k]&&!NDC.cart.some(function(c){return c.key===o.key;})){NDC.cart.push(JSON.parse(JSON.stringify(o)));added++;}});NDC.sel={};ndcRender();ndcStatus(added?'Added '+added+' to cart.':'Nothing new to add.',added?'#28a745':'#ff2e5f');return;}
+if(a==='up'||a==='down'){var j=i+(a==='up'?-1:1);if(j<0||j>=NDC.cart.length)return;var tmp=NDC.cart[i];NDC.cart[i]=NDC.cart[j];NDC.cart[j]=tmp;ndcRender();return;}
+if(a==='del'){NDC.cart.splice(i,1);ndcRender();return;}
+if(a==='clear'){if(NDC.cart.length&&confirm('Clear the whole cart?')){NDC.cart.length=0;ndcRender();}return;}
+if(a==='copy'){
+if(!NDC.cart.length){ndcStatus('Cart is empty.','#ff2e5f');return;}
+writeRichClipboard(ndcBuildHTML(),ndcBuildText()).then(function(){ndcStatus('Copied!','#28a745');setTimeout(function(){ndcStatus('Reorder, adjust merch, then copy.');},2500);});
+}
+});
+P.addEventListener('change',function(e){
+var t=e.target,a=t.getAttribute('data-ndc'),i=parseInt(t.getAttribute('data-i'),10);
+if(a==='sel'){NDC.sel[i]=t.checked;ndcRender();}
+else if(a==='fbrand'){NDC.fBrand=t.value;ndcRender();}
+else if(a==='sort'){NDC.sort=t.value;ndcRender();}
+else if(a==='merch'){var list=t.getAttribute('data-w')==='cart'?NDC.cart:(NDC.res?NDC.res.options:[]);if(list[i]){list[i].merch=parseFloat(t.value)||0;ndcRender();}}
+});
+P.addEventListener('mousedown',function(e){
+var h=e.target.closest('[data-ndc="drag"]');if(!h||e.target.closest('.ctqs-x'))return;
+e.preventDefault();var sx=e.clientX,sy=e.clientY,ox=P.offsetLeft,oy=P.offsetTop;
+function mv(ev){P.style.left=(ox+ev.clientX-sx)+'px';P.style.top=(oy+ev.clientY-sy)+'px';P.style.right='auto';}
+function up(){document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);}
+document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
+});
+}
+window.__ctNdc=NDC; // console: __ctNdc.res.options to inspect
+
+function ctApplyTicketDetail(gd){
+var no=ctTxt(gd.TicketNumber).replace(/\D/g,'');
+var b=currentBookingInfo,tk=ctFindTicket(no);
+var px=ctArr(gd.Passengers&&gd.Passengers.Passenger)[0];
+var pxName=px?(ctTxt(px.Surname).trim()+(ctTxt(px.GivenName).trim()?'/'+ctTxt(px.GivenName).trim():'')):'';
+b.ticketInfo={ticketNo:tk?tk.ticketNo:no,paxName:(tk&&tk.paxName)||pxName||b.traveller||'',pnr:ctTxt(gd.PnrLocator).trim()||b.pnr||''};
+b.hasEticket=true;
+if(tk&&ticketsInView.length>1)cameFromTicketList=true;
+currentTicketView='eticket';updateAll();ctOpenTicketPanel();
+}
+window.__ctOnFlow=function(j){
+var cf=j&&j['d.CommandFlow'];if(!cf)return;
+var cmd=ctTxt(cf['d.Command']).trim().toUpperCase();
+ctArr(cf['d.Data']).forEach(function(d){var sm=d&&d['d.Structure']&&d['d.Structure']['o.ExtensionPoint_Summary'];if(sm&&sm['air.MultiAirAvailabilityRs'])try{qsStoreAvail(sm);}catch(e){}
+if(sm&&sm['exchange.ExchangeShoppingResponse'])try{ndcStore(sm);}catch(e){}});
+var b=ctBuildFromTir(cf);
+if(b&&b.pnr){window.__ctFlowSeen=true;ctApplyBooking(b);return;}
+var sums=ctArr(cf['d.Data']).map(function(d){return d&&d['d.Structure']&&d['d.Structure']['o.ExtensionPoint_Summary'];}).filter(Boolean);
+var gd=null,pr=null;
+sums.forEach(function(sm){
+if(!gd&&sm['gpnr.GpnrTicketingDetailsRs'])gd=ctArr(sm['gpnr.GpnrTicketingDetailsRs'])[0];
+if(!pr&&sm['ndc.TicketingCommandParsingResult'])pr=ctArr(sm['ndc.TicketingCommandParsingResult'])[0];
+});
+// Graphical Ticketing tab (NDC and non-NDC): structured ticket record
+if(gd&&ctTxt(gd.TicketNumber)){window.__ctFlowSeen=true;ctApplyTicketDetail(gd);return;}
+var parsedT=pr?{ticketNo:ctTxt(pr['ndc.TicketNumber']).replace(/\D/g,''),ndc:ctTxt(pr['ndc.NDC'])==='true'}:null;
+var scr=ctArr(cf['d.Data']).map(function(d){return d&&d['d.Screen']?ctTxt(d['d.Screen']['d.Text']):null;}).filter(function(t){return t!==null;});
+if((!scr.length&&!parsedT)||!cmd||/^NGV:/.test(cmd))return;
+window.__ctFlowSeen=true;ctApplyCommand(cmd,scr.join('\n'),parsedT);
+};
+window.__ctInfo=function(){return currentBookingInfo;};
+(function(){
+var HOST=window;
+function hook(w){try{
+var P=w.XMLHttpRequest.prototype;if(P.__ctOrigSend)return;
+P.__ctOrigOpen=P.open;P.__ctOrigSend=P.send;
+P.open=function(m,u){this.__ctUrl=u;return P.__ctOrigOpen.apply(this,arguments);};
+P.send=function(){var x=this;
+if(/srs2web/i.test(String(x.__ctUrl||'')))x.addEventListener('load',function(){
+try{var j=x.responseType==='json'?x.response:JSON.parse(x.responseText);if(HOST.__ctOnFlow)HOST.__ctOnFlow(j);}catch(e){}
+});
+return P.__ctOrigSend.apply(this,arguments);};
+}catch(e){}}
+hook(window);try{hook(window.top);}catch(e){}
+try{for(var i=0;i<window.top.frames.length;i++){try{hook(window.top.frames[i]);}catch(e){}}}catch(e){}
+})();
 
 var currentBookingInfo=extractBookingInfo();
 lastKnownPNR=currentBookingInfo.pnr;
@@ -492,49 +1205,10 @@ if(!str)return '';var s=String(str);
 return s.length>max?'<span title="'+s.replace(/"/g,'&quot;')+'">'+s.substring(0,max)+'…</span>':s;
 }
 
-// ── Notes banner ──────────────────────────────────────────────────────────────
-function renderNotesBanner(banner,notes){
-banner.innerHTML=
-'<div class="ct-banner-header">'
-+'<span class="ct-banner-icon">⚠️</span>'
-+'<span class="ct-banner-title">Notes to Agent</span>'
-  +'<span class="ct-banner-toggle">'+(notesExpanded?'▾':'▸')+'</span>'
-+'</div>'
-+(notesExpanded
-?'<div class="ct-banner-notes">'
-+'<div class="ct-banner-note-line">'+notes[0]+'</div>'
-  +'</div>':'');
-banner.onclick=function(e){
-e.stopPropagation();notesExpanded=!notesExpanded;
-renderNotesBanner(banner,notes);repositionBanner();
-};
-}
-
-function repositionBanner(){
-var tb=document.getElementById('ctToolbar');
-var banner=document.getElementById('ctNotesBanner');
-if(!tb||!banner)return;
-var tbRect=tb.getBoundingClientRect();
-banner.style.bottom=(window.innerHeight-tbRect.top+8)+'px';
-banner.style.right=(window.innerWidth-tbRect.right)+'px';
-}
-
-function syncNotesBanner(info){
-var existing=document.getElementById('ctNotesBanner');
-if(isCollapsed){if(existing)existing.remove();return;}
-if(info.notes&&info.notes.length>0){
-if(!existing){
-var banner=document.createElement('div');
-banner.id='ctNotesBanner';
-document.body.appendChild(banner);
-}
-renderNotesBanner(document.getElementById('ctNotesBanner'),info.notes);
-repositionBanner();
-}else{
-if(existing)existing.remove();
-notesExpanded=false;
-}
-}
+// ── Notes to Agent: shown inside the toolbar (expandable row) ───────────────
+function repositionBanner(){}
+function renderNotesBanner(){}
+function syncNotesBanner(info){var ex=document.getElementById('ctNotesBanner');if(ex)ex.remove();if(!(info.notes&&info.notes.length))notesExpanded=false;}
 
 function syncNonGdsBadge(info){
 var existing=document.getElementById('ctNonGdsBadge');
@@ -557,39 +1231,31 @@ outputPanel.appendChild(badge);
 function buildToolbarHTML(info){
 var traveller=info.traveller||cachedTraveler||'';
 var company=info.company||'';
-var approved=info.approved;
-var borderColor=approvalBorderColor(approved);
-var chip=approvalChipHTML(approved);
+var borderColor=approvalBorderColor(info.approved);
+var chip=approvalChipHTML(info.approved);
 var hasTickets=currentTicketView==='list'||currentTicketView==='eticket';
-var notesDot=info.notes&&info.notes.length>0
-?'<span class="ct-notes-dot">'+info.notes.length+'</span>':'';
-var osiChips=info.osiChips||[];
-var osiCol=osiChips.length>0
-?'<div class="ct-osi-col">'
-+osiChips.map(function(c){
-return '<button class="ct-osi-chip" data-action="osiChip" data-cmd="'+c.cmd+'" style="background:'+c.color+';'+(c.deal?'border:2px solid #ffc107;':'border:2px solid rgba(255,255,255,0.7);')+'">'+c.label+'</button>';
-}).join('')
-+'</div>':'';
-
+var hasNotes=info.notes&&info.notes.length>0;
+var deals=(info.osiChips||[]).map(function(c){
+return '<button class="ct-deal" data-action="osiChip" data-cmd="'+c.cmd+'" style="--c:'+c.color+'" title="Show company profile">'+c.label+'</button>';
+}).join('');
 return '<div id="ctToolbarInner" style="border-left:4px solid '+borderColor+';">'
-+'<div class="ct-name-area" title="Drag to move">'
-+'<div class="ct-name-block">'
-+(company?'<div class="ct-company">'+trunc(company,22)+'</div>':'')
-+(traveller
-?'<div class="ct-traveller">✈ '+trunc(traveller,22)+'</div>'
-:'<div class="ct-traveller ct-dim">No booking loaded</div>')
-+(chip?'<div class="ct-chip-row">'+chip+'</div>':'')
-+'</div>'
-+'</div>'
-+osiCol
 +'<div class="ct-btn-group">'
++(hasTickets?'<button class="ct-tb-btn ct-btn-ticket" id="ctBtnTicket" title="Ticket actions">🎫 Ticket</button>':'')
 +'<button class="ct-tb-btn ct-btn-copy" id="ctBtnCopy" title="Copy options">📋 Copy</button>'
 +'<button class="ct-tb-btn ct-btn-view" id="ctBtnView" title="View in external tools">👁 View</button>'
-+(hasTickets?'<button class="ct-tb-btn ct-btn-ticket" id="ctBtnTicket" title="Ticket actions">🎫 Ticket</button>':'')
-+'<button class="ct-tb-btn ct-btn-actions" id="ctBtnActions" title="Actions">⚡ Actions'+notesDot+'</button>'
-+'<button class="ct-tb-btn ct-btn-shortcuts" id="ctBtnShortcuts" title="Keyboard shortcuts">⌨️</button>'
-+'<button class="ct-tb-btn ct-btn-collapse" id="ctBtnCollapse" title="Collapse">−</button>'
++'<button class="ct-tb-btn ct-btn-actions" id="ctBtnActions" title="Actions">⚡ Actions</button>'
++'<button class="ct-tb-btn ct-btn-shortcuts" id="ctBtnShortcuts" title="Keyboard shortcuts">⌨</button>'
++'<button class="ct-tb-btn ct-btn-collapse" id="ctBtnCollapse" title="Minimise">−</button>'
 +'</div>'
++'<div class="ct-name-area" title="Drag to move">'
++'<div class="ct-name-block">'
++(company?'<div class="ct-company">'+trunc(company,30)+'</div>':'')
++(traveller?'<div class="ct-traveller">'+trunc(traveller,28)+'</div>':'<div class="ct-traveller ct-dim">No booking loaded</div>')
++'</div>'
++((chip||deals)?'<div class="ct-meta">'+chip+deals+'</div>':'')
++'</div>'
++(hasNotes?'<div class="ct-notes" id="ctNotesRow" title="Alt+K"><div class="ct-notes-hd"><span>⚠️ Notes to Agent</span><span>'+(notesExpanded?'▾':'▸')+'</span></div>'
++(notesExpanded?'<div class="ct-notes-body">'+qsEsc(info.notes[0])+'</div>':'')+'</div>':'')
 +'</div>';
 }
 
@@ -690,18 +1356,26 @@ h+='</table>';
 return h;
 }
 
+// ── Placement: open on whichever side has room, never off-screen ─────────────
+function ctPlace(el,rect){
+var m=8,w=el.offsetWidth,h=el.offsetHeight,vw=window.innerWidth,vh=window.innerHeight;
+var above=(rect.top-m-h>=0)||(rect.top>vh-rect.bottom);
+var top=above?rect.top-m-h:rect.bottom+m;top=Math.max(m,Math.min(top,vh-h-m));
+var left=rect.right-w;if(left<m)left=rect.left;left=Math.max(m,Math.min(left,vw-w-m));
+el.style.left=left+'px';el.style.top=top+'px';el.style.right='auto';el.style.bottom='auto';
+}
+
 // ── Popup factory ─────────────────────────────────────────────────────────────
 function showPopup(id,contentHTML,anchorBtn){
 closeAllPopups();
 if(openPopup===id){openPopup=null;return;}
-var bnr=document.getElementById('ctNotesBanner');if(bnr)bnr.style.display='none';
 var popup=document.createElement('div');
 popup.id=id;popup.className='ct-popup';
 popup.innerHTML=contentHTML;
+popup.style.visibility='hidden';
 document.body.appendChild(popup);
-var rect=anchorBtn.getBoundingClientRect();
-popup.style.right=(window.innerWidth-rect.right)+'px';
-popup.style.bottom=(window.innerHeight-rect.top+8)+'px';
+ctPlace(popup,anchorBtn.getBoundingClientRect());
+popup.style.visibility='';
 requestAnimationFrame(function(){popup.style.opacity='1';popup.style.transform='translateY(0)';});
 openPopup=id;
 attachPopupHandlers(popup);
@@ -788,9 +1462,7 @@ break;
 case 'copyAllContact':
 copyContactDetailsRich().then(function(){showToast('✓ Contact copied');closeAllPopups();});break;
 case 'toggleNotes':
-notesExpanded=!notesExpanded;
-var bnr=document.getElementById('ctNotesBanner');
-if(bnr)renderNotesBanner(bnr,currentBookingInfo.notes);repositionBanner();break;
+if(currentBookingInfo.notes&&currentBookingInfo.notes.length){notesExpanded=!notesExpanded;updateAll();}break;
 case 'copyTicketNo':
 var tkt=currentBookingInfo.ticketInfo.ticketNo||(cachedTicketContext&&cachedTicketContext.ticketNo)||'';
 if(tkt){navigator.clipboard.writeText(tkt);el?flashCopied(el):showToast('✓ Ticket No copied');}break;
@@ -810,19 +1482,19 @@ updateAll();
 setTimeout(function(){var b=document.getElementById('ctBtnTicket');if(b)showPopup('ctTicketPanel',buildTicketPanelHTML(currentBookingInfo),b);},80);
 break;
 case 'viewSerko':
-var sm=document.body.innerText.match(/Q¥QUOTE NUMBER\s*-\s*(\d+)/);
+var sm=currentBookingInfo.isData?(currentBookingInfo.serkoQuote?[0,currentBookingInfo.serkoQuote]:null):document.body.innerText.match(/Q¥QUOTE NUMBER\s*-\s*(\d+)/);
 if(sm&&sm[1])window.open('https://serko.corporatetraveller.com.au/Web/Booking/Detail/'+sm[1],'_blank');
 else alert('Quote number not found!');break;
 case 'masquerade':
-var ym=document.body.innerText.match(/U62-([A-F0-9-]+)/i);
+var ym=currentBookingInfo.isData?(currentBookingInfo.u62?[0,currentBookingInfo.u62]:null):document.body.innerText.match(/U62-([A-F0-9-]+)/i);
 if(ym&&ym[1])window.open('https://agentport.fcm.travel/SamlService/AgentToClientSsoTraveler/'+ym[1],'_blank');
 else alert('YourCT profile not found.');break;
 case 'viewAgentportProfile':
-var apm=document.body.innerText.match(/U62-([A-F0-9-]+)/i);
+var apm=currentBookingInfo.isData?(currentBookingInfo.u62?[0,currentBookingInfo.u62]:null):document.body.innerText.match(/U62-([A-F0-9-]+)/i);
 if(apm&&apm[1])window.open('https://agentport.fcm.travel/Traveler/Edit/'+apm[1],'_blank');
 else alert('Agentport profile ID (U62) not found in PNR.');break;
 case 'viewAgentportCompany':
-var acm=document.body.innerText.match(/U64-([A-F0-9-]+)/i);
+var acm=currentBookingInfo.isData?(currentBookingInfo.u64?[0,currentBookingInfo.u64]:null):document.body.innerText.match(/U64-([A-F0-9-]+)/i);
 if(acm&&acm[1])window.open('https://agentport.fcm.travel/ClientCenter/ProfileOverview/'+acm[1],'_blank');
 else alert('Agentport company ID (U64) not found in PNR.');break;
 case 'updateTTL':
@@ -849,7 +1521,7 @@ var jqPhone=currentBookingInfo.phone||'';
 var jqPhoneClean=jqPhone.replace(/\D/g,'').slice(-9);
 var jqEmail=currentBookingInfo.email||'';
 var jqPayload='##JQ_FILL##\nTITLE:'+jqTitle+'\nFIRST:'+jqFirst+'\nSURNAME:'+jqSurname+'\nEMAIL:'+jqEmail+'\nPHONE:'+jqPhoneClean;
-navigator.clipboard.writeText(jqPayload).then(function(){showToast('✓ Copied for JQ Portal');});
+navigator.clipboard.writeText(jqPayload).then(function(){closeAllPopups();showStickyToast('✓ Copied for JQ Portal','Click the Sabre Shortcuts bookmarklet again on the Jetstar Agent Hub page where you normally would enter traveller\'s details. A \'Paste\' button will appear. Click that, and it will all pre-fill out.');});
 break;
 case 'osiChip':
 var osiCompany=(currentBookingInfo.company||'').trim();
@@ -859,7 +1531,7 @@ executeSabreCommand(osiCmd+osiCompany,null);
 break;
     case 'changeLuminaBooking':
     var ccBar2=document.getElementById('ctCostCentreBar');if(ccBar2)ccBar2.remove();
-  var lbMatch=document.body.innerText.match(/(\d+)\.\s*L¥LUMINA ID-(\d+)/);
+  var lbMatch=currentBookingInfo.isData?(currentBookingInfo.luminaLine?[0,String(currentBookingInfo.luminaLine),currentBookingInfo.luminaId]:null):document.body.innerText.match(/(\d+)\.\s*L¥LUMINA ID-(\d+)/);
   var lbLine=lbMatch?lbMatch[1]:'';
   var lbCurrent=lbMatch?lbMatch[2].trim():'';
   var lbExisting=document.getElementById('ctLuminaBookingBar');
@@ -872,13 +1544,13 @@ break;
   lbBar.style.cssText='position:fixed;z-index:1000005;'
     +'right:'+(window.innerWidth-lbRect.right)+'px;'
     +'bottom:'+(window.innerHeight-lbRect.top+8)+'px;'
-    +'background:white;border:1.5px solid #f0d0d8;border-radius:10px;'
+    +'background:white;border:1.5px solid #e3eaeb;border-radius:10px;'
     +'box-shadow:0 4px 20px rgba(0,0,0,0.18);'
     +'padding:10px 12px;font-family:Aptos,Arial,sans-serif;width:300px;'
     +'animation:ctPopIn 0.2s ease-out;';
-  lbBar.innerHTML='<div style="font-size:8px;font-weight:800;color:#ff2e5f;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">🔢 CHANGE LUMINA BOOKING'+(lbLine?' — Line '+lbLine:'')+'</div>'
+  lbBar.innerHTML='<div style="font-size:9px;font-weight:700;color:#00434e;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">🔢 CHANGE LUMINA BOOKING'+(lbLine?' — Line '+lbLine:'')+'</div>'
     +'<input id="ctLBInput" type="text" value="'+lbCurrent+'" placeholder="Lumina Booking ID" '
-    +'style="width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #f0d0d8;border-radius:5px;'
+    +'style="width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #e3eaeb;border-radius:5px;'
     +'font-size:11px;font-family:Aptos,Arial,sans-serif;margin-bottom:7px;outline:none;" />'
     +'<div style="display:flex;gap:6px;">'
     +'<button id="ctLBSubmit" style="flex:1;background:#ff2e5f;color:white;border:none;border-radius:5px;'
@@ -887,7 +1559,7 @@ break;
     +'padding:6px 10px;font-size:11px;cursor:pointer;font-family:Aptos,Arial,sans-serif;">Cancel</button>'
     +'</div>'
     +(!lbMatch?'<div style="font-size:9px;color:#e65100;margin-top:6px;">⚠️ No existing Lumina ID line found — will add as new remark</div>':'');
-  document.body.appendChild(lbBar);
+  document.body.appendChild(lbBar);ctPlace(lbBar,lbTb.getBoundingClientRect());
   var lbInput=document.getElementById('ctLBInput');
   lbInput.focus();lbInput.select();
   document.getElementById('ctLBCancel').addEventListener('click',function(){lbBar.remove();});
@@ -905,7 +1577,7 @@ break;
   break;
 case 'changeCostCentre':
     var lbBar2=document.getElementById('ctLuminaBookingBar');if(lbBar2)lbBar2.remove();
-var ccMatch=document.body.innerText.match(/(\d+)\.\s*L¥CC-(?!NAME|CARD|FOP)([^\n]+)/);
+var ccMatch=currentBookingInfo.isData?(currentBookingInfo.ccLine?[0,String(currentBookingInfo.ccLine),currentBookingInfo.ccValue]:null):document.body.innerText.match(/(\d+)\.\s*L¥CC-(?!NAME|CARD|FOP)([^\n]+)/);
     var ccLine=ccMatch?ccMatch[1]:'';
   var ccCurrent=ccMatch?ccMatch[2].trim():'';
   var ccExisting=document.getElementById('ctCostCentreBar');
@@ -918,13 +1590,13 @@ var ccMatch=document.body.innerText.match(/(\d+)\.\s*L¥CC-(?!NAME|CARD|FOP)([^\
   ccBar.style.cssText='position:fixed;z-index:1000005;'
     +'right:'+(window.innerWidth-tbRect.right)+'px;'
     +'bottom:'+(window.innerHeight-tbRect.top+8)+'px;'
-    +'background:white;border:1.5px solid #f0d0d8;border-radius:10px;'
+    +'background:white;border:1.5px solid #e3eaeb;border-radius:10px;'
     +'box-shadow:0 4px 20px rgba(0,0,0,0.18);'
     +'padding:10px 12px;font-family:Aptos,Arial,sans-serif;width:300px;'
     +'animation:ctPopIn 0.2s ease-out;';
-  ccBar.innerHTML='<div style="font-size:8px;font-weight:800;color:#ff2e5f;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">💼 CHANGE COST CENTRE'+(ccLine?' — Line '+ccLine:'')+'</div>'
+  ccBar.innerHTML='<div style="font-size:9px;font-weight:700;color:#00434e;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">💼 CHANGE COST CENTRE'+(ccLine?' — Line '+ccLine:'')+'</div>'
     +'<input id="ctCCInput" type="text" value="'+ccCurrent+'" placeholder="NAME/NAME/NAME" '
-    +'style="width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #f0d0d8;border-radius:5px;'
+    +'style="width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #e3eaeb;border-radius:5px;'
     +'font-size:11px;font-family:Aptos,Arial,sans-serif;margin-bottom:7px;outline:none;" />'
     +'<div style="display:flex;gap:6px;">'
     +'<button id="ctCCSubmit" style="flex:1;background:#ff2e5f;color:white;border:none;border-radius:5px;'
@@ -933,7 +1605,7 @@ var ccMatch=document.body.innerText.match(/(\d+)\.\s*L¥CC-(?!NAME|CARD|FOP)([^\
     +'padding:6px 10px;font-size:11px;cursor:pointer;font-family:Aptos,Arial,sans-serif;">Cancel</button>'
     +'</div>'
     +(!ccMatch?'<div style="font-size:9px;color:#e65100;margin-top:6px;">⚠️ No existing CC line found — will add as new remark</div>':'');
-  document.body.appendChild(ccBar);
+  document.body.appendChild(ccBar);ctPlace(ccBar,tb.getBoundingClientRect());
   var ccInput=document.getElementById('ctCCInput');
   ccInput.focus();ccInput.select();
   document.getElementById('ctCCCancel').addEventListener('click',function(){ccBar.remove();});
@@ -982,29 +1654,32 @@ case 'groupHotelBooking':
   document.body.appendChild(sGH);
   break;
 case 'ndcChangeQuote':
-  closeAllPopups();
-  var sNDC=document.createElement('script');
-  sNDC.src='https://cdn.jsdelivr.net/gh/jordan-mcguire/CT-Sabre-Shortcuts@main/ndc-change.js?v='+Date.now();
-  document.body.appendChild(sNDC);
+  closeAllPopups();ctOpenNdcQuote();
   break;
 case 'quoteSchedules':
-  closeAllPopups();
-  var sQS=document.createElement('script');
-  sQS.src='https://cdn.jsdelivr.net/gh/jordan-mcguire/CT-Sabre-Shortcuts@main/quote-schedules.js?v='+Date.now();
-  document.body.appendChild(sQS);
+  closeAllPopups();ctOpenQuoteSchedules();
   break;
 }
 }
 
 // ── Keyboard listener ─────────────────────────────────────────────────────────
-document.addEventListener('keydown',function(e){
-if(!document.getElementById('ctToolbar')&&!document.getElementById('ctToolbarIcon'))return;
-if(document.activeElement&&document.activeElement.matches('input,textarea,select'))return;
+// Works while Sabre command line is focused; also listens on top document (iframe focus fix)
+function ctKeyHandler(e){
 if(!e.altKey)return;
+if(!document.getElementById('ctToolbar')&&!document.getElementById('ctToolbarIcon'))return;
+var t=e.target;
+if(t&&t.matches&&t.matches('input,textarea,select')&&!t.matches('input.command-line-input'))return;
 SHORTCUTS.forEach(function(s){
-if(e.key.toUpperCase()===s[0]){e.preventDefault();handleAction(s[3],null);}
+if(e.code==='Key'+s[0]){e.preventDefault();e.stopPropagation();handleAction(s[3],null);}
 });
-});
+}
+if(window.__ctKeyHandler){
+document.removeEventListener('keydown',window.__ctKeyHandler,true);
+try{window.top.document.removeEventListener('keydown',window.__ctKeyHandler,true);}catch(_){}
+}
+window.__ctKeyHandler=ctKeyHandler;
+document.addEventListener('keydown',ctKeyHandler,true);
+try{if(window.top!==window)window.top.document.addEventListener('keydown',ctKeyHandler,true);}catch(_){}
 
 // ── Update all ────────────────────────────────────────────────────────────────
 function updateAll(){
@@ -1021,6 +1696,7 @@ closeAllPopups();
 var banner=document.getElementById('ctNotesBanner');if(banner)banner.remove();
 var tb=document.getElementById('ctToolbar');
 if(tb){
+var tcs=window.getComputedStyle(tb);ctSavePos(parseInt(tcs.right)||20,parseInt(tcs.bottom)||20);
 tb.style.opacity='0';tb.style.transform='scale(0.85) translateY(4px)';
 setTimeout(function(){tb.remove();createCollapsedPill();},180);
 }
@@ -1040,6 +1716,7 @@ icon.innerHTML=
 +(hasNotes?'<span class="ct-collapsed-notes-dot">'+info.notes.length+'</span>':'')
 +'</div>';
 icon.addEventListener('click',expandToolbar);
+ctApplyPos(icon);
 document.body.appendChild(icon);
 }
 
@@ -1049,11 +1726,11 @@ var icon=document.getElementById('ctToolbarIcon');if(icon)icon.remove();
 var tb=document.createElement('div');
 tb.id='ctToolbar';
 tb.innerHTML=buildToolbarHTML(currentBookingInfo);
+ctApplyPos(tb);
 document.body.appendChild(tb);
 attachToolbarHandlers();
 syncNotesBanner(currentBookingInfo);
 syncNonGdsBadge(currentBookingInfo);
-setTimeout(repositionBanner,50);
 }
 
 // ── Toolbar handlers + drag ───────────────────────────────────────────────────
@@ -1071,9 +1748,11 @@ btn('ctBtnView','ctViewPopup',buildViewPopupHTML);
 btn('ctBtnActions','ctActionsPopup',buildActionsPopupHTML);
 btn('ctBtnTicket','ctTicketPanel',buildTicketPanelHTML);
 
-tb.querySelectorAll('.ct-osi-chip').forEach(function(chip){
+tb.querySelectorAll('.ct-deal').forEach(function(chip){
 chip.addEventListener('click',function(e){e.stopPropagation();handleAction('osiChip',this);});
 });
+var nr=document.getElementById('ctNotesRow');
+if(nr)nr.addEventListener('click',function(e){e.stopPropagation();handleAction('toggleNotes',null);});
 
 var bs=document.getElementById('ctBtnShortcuts');
 if(bs)bs.addEventListener('click',function(e){
@@ -1082,34 +1761,48 @@ e.stopPropagation();showPopup('ctShortcutsPopup',buildShortcutsPopupHTML(),this)
 var bc=document.getElementById('ctBtnCollapse');
 if(bc)bc.addEventListener('click',function(e){e.stopPropagation();collapseToolbar();});
 
-// Drag from name area
-var isDragging=false,startX,startY,origRight,origBottom;
+// Drag from the info strip (document listeners are registered once, see ctBindDrag)
 var nameArea=tb.querySelector('.ct-name-area');
-if(nameArea){
-nameArea.addEventListener('mousedown',function(e){
-isDragging=true;startX=e.clientX;startY=e.clientY;
+if(nameArea)nameArea.addEventListener('mousedown',function(e){
+if(e.target.closest('.ct-deal'))return;
 var cs=window.getComputedStyle(tb);
-origRight=parseInt(cs.right)||20;origBottom=parseInt(cs.bottom)||20;
+window.__ctDragS={x:e.clientX,y:e.clientY,r:parseInt(cs.right)||20,b:parseInt(cs.bottom)||20};
 e.preventDefault();
 });
 }
-document.addEventListener('mousemove',function(e){
-if(!isDragging)return;
-var tbEl=document.getElementById('ctToolbar');
-if(tbEl){
-tbEl.style.right=(origRight-(e.clientX-startX))+'px';
-tbEl.style.bottom=(origBottom-(e.clientY-startY))+'px';
-repositionBanner();
+
+// ── Drag + remembered position ────────────────────────────────────────────────
+function ctSavePos(r,b){try{localStorage.setItem('ctToolbarPos',JSON.stringify({r:r,b:b}));}catch(e){}}
+function ctApplyPos(el){
+var p=null;try{p=JSON.parse(localStorage.getItem('ctToolbarPos')||'null');}catch(e){}
+if(!p||typeof p.r!=='number')return false;
+var r=Math.max(0,Math.min(p.r,window.innerWidth-80)),b=Math.max(0,Math.min(p.b,window.innerHeight-60));
+el.style.right=r+'px';el.style.bottom=b+'px';return true;
 }
-});
-document.addEventListener('mouseup',function(){isDragging=false;});
-}
+(function ctBindDrag(){
+if(window.__ctDragMove)document.removeEventListener('mousemove',window.__ctDragMove);
+if(window.__ctDragUp)document.removeEventListener('mouseup',window.__ctDragUp);
+window.__ctDragS=null;
+window.__ctDragMove=function(e){
+var d=window.__ctDragS;if(!d)return;
+var tb=document.getElementById('ctToolbar');if(!tb)return;
+tb.style.right=(d.r-(e.clientX-d.x))+'px';tb.style.bottom=(d.b-(e.clientY-d.y))+'px';
+};
+window.__ctDragUp=function(){
+if(!window.__ctDragS)return;window.__ctDragS=null;
+var tb=document.getElementById('ctToolbar');if(tb){var cs=window.getComputedStyle(tb);ctSavePos(parseInt(cs.right)||20,parseInt(cs.bottom)||20);}
+};
+document.addEventListener('mousemove',window.__ctDragMove);
+document.addEventListener('mouseup',window.__ctDragUp);
+})();
 
 // ── Ticket commands ───────────────────────────────────────────────────────────
 function executeViewEticket(ticketNo,ticketType){
 cachedTicketContext={ticketNo:ticketNo,pnr:cachedPNR,traveler:cachedTraveler,type:ticketType};
 if(ticketsInView.length>1)cameFromTicketList=true;
 if(ticketType==='ndc'||ticketType==='ndc-emd'){
+var ndcT=ctFindTicket(ticketNo);
+currentBookingInfo.ticketInfo={ticketNo:ndcT?ndcT.ticketNo:ticketNo,paxName:(ndcT&&ndcT.paxName)||currentBookingInfo.traveller||'',pnr:currentBookingInfo.pnr||''};
 currentTicketView='eticket';
 updateAll();
 setTimeout(function(){
@@ -1179,6 +1872,7 @@ get lastKnownPNR(){return lastKnownPNR;},
 get pendingCommandPoll(){return pendingCommandPoll;}
 };
 window.__ctTrigger=function(){
+if(window.__ctFlowSeen)return {};
 var obsEl=document.querySelector('.dn-response-line:last-of-type .dn-line-group')||document.querySelector('.dn-line-group');
 var quickSnap=obsEl?obsEl.textContent.slice(0,120):'';
 if(quickSnap&&quickSnap===window.__ctLastSnap&&currentTicketView===window.__ctLastView){return{};}
@@ -1294,169 +1988,87 @@ else{dt='Not Found';dn=cachedTraveler||'Not Found';dp=cachedPNR||'TBA';}
 try{
 await navigator.clipboard.writeText('##SABRE_REFUND##\nTICKET: '+dt+'\nNAME: '+dn+'\nPNR: '+dp+'\n');
 window.open('https://auoasisservices.au.fcl.internal/OasisWeb/RefundApplication/Create','_blank');
+showStickyToast('✓ Refund details copied','Click the Sabre Shortcuts bookmarklet again on the Ticket refund page, and a \'Paste from Sabre\' button will appear for you.');
 }catch(err){alert('Could not copy refund data to clipboard');}
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────────
-var style=document.createElement('style');
+// ── Styles (CT brand: deep teal #00434e, melon accent #ff2e5f, soft neutrals) ─
+var oldStyle=document.getElementById('ctMainStyle');if(oldStyle)oldStyle.remove();
+var style=document.createElement('style');style.id='ctMainStyle';
 style.textContent=
-'#ctToolbar{position:fixed;bottom:20px;right:20px;z-index:999999;font-family:Aptos,Arial,sans-serif;'
+'#ctToolbar{position:fixed;bottom:20px;right:20px;z-index:999999;font-family:Aptos,"Segoe UI",Arial,sans-serif;'
 +'transition:opacity 0.18s,transform 0.18s;animation:ctPopIn 0.2s ease-out;}'
 +'@keyframes ctPopIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}'
-
-+'#ctToolbarInner{'
-+'display:flex;align-items:stretch;'
-+'background:white;'
-+'border-radius:12px;'
-+'box-shadow:0 4px 20px rgba(0,0,0,0.18),0 1px 4px rgba(0,0,0,0.08);'
-+'border:1.5px solid #f0d0d8;'
-+'border-left:4px solid #ff2e5f;'
-+'overflow:hidden;min-height:48px;}'
-
-// Name / drag area — pink gradient background
-+'.ct-name-area{'
-+'display:flex;align-items:center;gap:8px;'
-+'padding:8px 14px 8px 11px;'
-+'cursor:move;user-select:none;'
-+'background:linear-gradient(135deg,#ff2e5f 0%,#ff6b9d 100%);'
-+'border-right:2px solid rgba(255,255,255,0.25);'
-+'min-width:0;}'
-+'.ct-name-block{display:flex;flex-direction:column;gap:2px;min-width:0;}'
-+'.ct-company{font-size:9px;font-weight:800;color:rgba(255,255,255,0.85);text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-+'.ct-traveller{font-size:11px;font-weight:700;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-+'.ct-dim{opacity:0.6;font-weight:400;}'
-+'.ct-chip-row{display:flex;margin-top:3px;}'
-+'.ct-chip{font-size:8.5px;font-weight:700;padding:2px 6px;border-radius:4px;white-space:nowrap;}'
-+'.ct-chip-approved{background:#d4edda;color:#155724;}'
-+'.ct-chip-pending{background:#fff3cd;color:#856404;}'
-+'.ct-chip-cancellation{background:#ffebee;color:#c62828;}'
-+'.ct-chip-rejected{background:#ff0000;color:white;}'
-
-// Button group — clearly labelled, distinctly coloured
-+'.ct-btn-group{display:flex;align-items:center;gap:0;}'
-
-+'.ct-tb-btn{'
-+'border:none;cursor:pointer;'
-+'font-family:Aptos,Arial,sans-serif;'
-+'font-size:10.5px;font-weight:700;'
-+'height:100%;min-height:48px;'
-+'padding:0 11px;'
-+'display:flex;align-items:center;gap:5px;'
-+'white-space:nowrap;'
-+'transition:background 0.15s,color 0.15s;'
-+'border-left:1px solid #f0d0d8;}'
-
-  
-
-// Each button a subtly different tint so they're visually distinct
-+'.ct-tb-btn{border-bottom:3px solid transparent;}'
-+'.ct-btn-copy{background:#fff5f7;color:#cc2255;}'
-+'.ct-btn-copy:hover{background:#ffe0ea;color:#ff2e5f;border-bottom-color:#ff2e5f;}'
-+'.ct-btn-ticket{background:#fff5f7;color:#cc2255;}'
-+'.ct-btn-ticket:hover{background:#ffe0ea;color:#ff2e5f;border-bottom-color:#ff2e5f;}'
-+'.ct-btn-view{background:#fff5f7;color:#cc2255;}'
-+'.ct-btn-view:hover{background:#ffe0ea;color:#ff2e5f;border-bottom-color:#ff2e5f;}'
-+'.ct-btn-actions{background:#fff5f7;color:#cc2255;position:relative;}'
-+'.ct-btn-actions:hover{background:#ffe0ea;color:#ff2e5f;border-bottom-color:#ff2e5f;}'
-+'.ct-btn-shortcuts{background:#fafafa;color:#bbb;font-size:14px;padding:0 10px;}'
-+'.ct-btn-shortcuts:hover{background:#fff0f4;color:#ff2e5f;}'
-+'.ct-btn-collapse{background:#fafafa;color:#bbb;font-size:18px;padding:0 10px;}'
-+'.ct-btn-collapse:hover{background:#fff0f4;color:#ff2e5f;}'
-
-
-// Notes dot on Actions button
-+'.ct-notes-dot{'
-+'position:absolute;top:7px;right:5px;'
-+'background:#ff9800;color:white;font-size:7.5px;font-weight:800;'
-+'min-width:13px;height:13px;border-radius:7px;'
-+'display:flex;align-items:center;justify-content:center;'
-+'padding:0 2px;border:1.5px solid white;line-height:1;}'
-
-// Collapsed pill — wider, two-line stacked
++'#ctToolbarInner{display:flex;flex-direction:column;width:340px;background:#fff;border-radius:12px;'
++'box-shadow:0 12px 34px rgba(0,67,78,0.30),0 3px 8px rgba(0,0,0,0.14);border:1px solid #e3eaeb;overflow:hidden;}'
+// Buttons row
++'.ct-btn-group{display:flex;align-items:center;gap:2px;padding:5px;}'
++'.ct-tb-btn{flex:1;border:none;background:transparent;cursor:pointer;font-family:inherit;font-size:11px;font-weight:600;color:#00434e;'
++'padding:7px 6px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;position:relative;'
++'transition:background 0.15s,color 0.15s;}'
++'.ct-tb-btn:hover{background:#eef5f6;}'
++'.ct-btn-ticket{background:#fff1f4;color:#d81b4a;}.ct-btn-ticket:hover{background:#ffe3ea;}'
++'.ct-btn-shortcuts,.ct-btn-collapse{flex:0 0 auto;color:#8aa3a7;font-size:13px;padding:7px 8px;}'
++'.ct-btn-collapse{font-size:16px;}'
+// Info strip (drag handle)
++'.ct-name-area{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f2f7f8;border-top:1px solid #e3eaeb;cursor:move;user-select:none;min-width:0;}'
++'.ct-name-block{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1;}'
++'.ct-company{align-self:flex-start;max-width:100%;box-sizing:border-box;font-family:Raleway,Arial,sans-serif;font-size:10.5px;font-weight:600;letter-spacing:1.05px;text-transform:uppercase;line-height:12px;'+'color:#fff;background:#ff2e5f;border:1px solid #ff2e5f;border-radius:24px;padding:3px 10px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
++'.ct-traveller{font-size:12px;font-weight:700;color:#00434e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
++'.ct-dim{color:#8aa3a7;font-weight:400;}'
++'.ct-meta{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:3px;max-width:160px;flex-shrink:0;}'
++'.ct-chip{font-size:9px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap;}'
++'.ct-chip-approved{background:#e3f4e8;color:#1e7a3c;}'
++'.ct-chip-pending{background:#fff4d6;color:#8a6100;}'
++'.ct-chip-cancellation{background:#ffe9e3;color:#c2410c;}'
++'.ct-chip-rejected{background:#e11d48;color:#fff;}'
++'.ct-deal{font-family:inherit;font-size:9px;font-weight:700;padding:2px 7px;border-radius:10px;cursor:pointer;white-space:nowrap;'
++'background:#fff;color:var(--c);border:1.5px solid var(--c);}'
++'.ct-deal:hover{background:var(--c);color:#fff;}'
+// Notes row (inside toolbar)
++'.ct-notes{border-top:1px solid #f3e2b8;background:#fffaf0;cursor:pointer;}'
++'.ct-notes-hd{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;font-size:11px;font-weight:700;color:#8a6100;}'
++'.ct-notes-body{padding:0 12px 9px;font-size:11px;line-height:1.55;color:#3d4b4d;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto;}'
+// Collapsed bubble: white with ring so it stands out on any background
 +'#ctToolbarIcon{position:fixed;bottom:20px;right:20px;z-index:999999;cursor:pointer;animation:ctPopIn 0.2s ease-out;}'
 +'#ctToolbarIcon:hover .ct-collapsed-bubble{transform:scale(1.08);}'
-+'.ct-collapsed-bubble{'
-+'width:48px;height:48px;border-radius:50%;'
-+'background:linear-gradient(135deg,#ff2e5f 0%,#ff6b9d 100%);'
-+'box-shadow:0 4px 16px rgba(0,0,0,0.25);'
-+'display:flex;align-items:center;justify-content:center;'
-+'position:relative;transition:transform 0.15s;}'
-+'.ct-collapsed-plane{font-size:22px;line-height:1;}'
-+'.ct-collapsed-notes-dot{'
-+'position:absolute;top:0;right:0;'
-+'background:#ff9800;color:white;font-size:8px;font-weight:800;'
-+'min-width:16px;height:16px;border-radius:8px;'
-+'display:flex;align-items:center;justify-content:center;'
-+'padding:0 3px;border:2px solid white;line-height:1;}'
-
-// Notes banner
-+'#ctNotesBanner{'
-+'position:fixed;z-index:999998;width:300px;'
-+'background:#fff5f7;border:1px solid #f0d0d8;border-left:3px solid #ff2e5f;'
-+'border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.12);'
-+'font-family:Aptos,Arial,sans-serif;cursor:pointer;overflow:hidden;'
-+'animation:ctPopIn 0.2s ease-out;}'
-+'.ct-banner-header{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#fff5f7;}'
-+'.ct-banner-icon{font-size:14px;flex-shrink:0;color:#ff2e5f;}'
-+'.ct-banner-title{font-size:11px;font-weight:700;color:#cc1a45;flex:1;}'
-+'.ct-banner-toggle{font-size:12px;color:#cc1a45;flex-shrink:0;}'
-+'.ct-banner-notes{padding:8px 12px 10px;border-top:1px solid #f0d0d8;}'
-+'.ct-banner-note-line{font-size:10.5px;line-height:1.6;color:#444;padding:3px 0;word-break:break-word;white-space:pre-wrap;}'
-+'#ctNonGdsBadge{'
-+'position:absolute;top:8px;right:8px;z-index:999999;width:260px;'
-+'background:#fff5f7;border:1px solid #f0d0d8;border-left:4px solid #ff2e5f;'
-+'border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.18);'
-+'font-family:Aptos,Arial,sans-serif;padding:10px 14px;pointer-events:none;'
-+'animation:ctPopIn 0.2s ease-out;}'
-+'.ct-nongds-header{display:flex;align-items:center;gap:8px;margin-bottom:4px;}'
-+'.ct-nongds-icon{font-size:14px;}'
-+'.ct-nongds-title{font-size:11px;font-weight:800;color:#cc1a45;letter-spacing:0.3px;}'
-+'.ct-nongds-body{font-size:10.5px;color:#444;line-height:1.4;}'
-
-// Popup
-+'.ct-popup{position:fixed;z-index:1000001;width:230px;background:white;'
-+'border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.2);border:1.5px solid #f0d0d8;'
-+'padding:8px;opacity:0;transform:translateY(6px);transition:opacity 0.15s ease,transform 0.15s ease;}'
++'.ct-collapsed-bubble{width:46px;height:46px;border-radius:50%;background:#fff;'
++'box-shadow:0 0 0 3px #fff,0 4px 16px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;position:relative;transition:transform 0.15s;box-sizing:border-box;}'
++'.ct-collapsed-plane{font-size:20px;line-height:1;color:#00434e;}'
++'.ct-collapsed-notes-dot{position:absolute;top:-4px;right:-4px;background:#f59e0b;color:#fff;font-size:8px;font-weight:800;'
++'min-width:16px;height:16px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 3px;border:2px solid #fff;line-height:1;}'
+// Non-GDS hotel badge
++'#ctNonGdsBadge{position:absolute;top:8px;right:8px;z-index:999999;width:260px;background:#fff;border:1px solid #e3eaeb;border-left:4px solid #ff2e5f;'
++'border-radius:10px;box-shadow:0 4px 16px rgba(0,67,78,0.16);font-family:Aptos,"Segoe UI",Arial,sans-serif;padding:10px 14px;pointer-events:none;animation:ctPopIn 0.2s ease-out;}'
++'.ct-nongds-header{display:flex;align-items:center;gap:8px;margin-bottom:4px;}.ct-nongds-icon{font-size:14px;}'
++'.ct-nongds-title{font-size:11px;font-weight:800;color:#00434e;letter-spacing:0.3px;}.ct-nongds-body{font-size:10.5px;color:#3d4b4d;line-height:1.4;}'
+// Popups
++'.ct-popup{position:fixed;z-index:1000001;width:240px;max-height:calc(100vh - 16px);overflow:auto;background:#fff;border-radius:12px;'
++'box-shadow:0 10px 30px rgba(0,67,78,0.2);border:1px solid #e3eaeb;padding:6px;opacity:0;transform:translateY(6px);transition:opacity 0.15s ease,transform 0.15s ease;font-family:Aptos,"Segoe UI",Arial,sans-serif;}'
 +'.ct-popup#ctActionsPopup{width:290px;}'
-+'.ct-popup-label{font-size:8px;font-weight:800;color:#ff2e5f;text-transform:uppercase;letter-spacing:0.6px;padding:5px 6px 3px;}'
-+'.ct-popup-btn{display:block;width:100%;text-align:left;padding:7px 10px;margin:1px 0;'
-+'background:transparent;color:#333;border:none;border-radius:7px;'
-+'font-size:10.5px;font-weight:500;cursor:pointer;font-family:Aptos,Arial,sans-serif;'
-+'transition:background 0.1s,color 0.1s;}'
-+'.ct-popup-btn:hover{background:#fff0f4;color:#ff2e5f;}'
-+'.ct-hl-btn{background:#fff5f7;color:#cc2255;font-weight:600;}'
-+'.ct-hl-btn:hover{background:#ffe0ea;color:#ff2e5f;}'
-+'.ct-missed-ttl-btn{background:#ffebee;border-color:#ef9a9a;color:#b71c1c;font-weight:600;}'
-+'.ct-missed-ttl-btn:hover{background:#ff2e5f;color:white;border-color:#ff2e5f;}'
-+'.ct-popup-divider{height:1px;background:#f0d0d8;margin:6px 0;}'
-+'.ct-ticket-note{font-size:8px;color:#999;font-style:italic;text-align:center;padding:4px 0;}'
-+'.ct-tkt-row{display:flex;gap:4px;margin:4px 0;}'
-+'.ct-tkt-row .ct-popup-btn{flex:1;text-align:center;padding:7px 2px;font-size:9.5px;}'
-+'.ndc-label{background:#ff2e5f;color:white;padding:2px 5px;border-radius:3px;font-size:8px;font-weight:bold;margin-left:5px;}'
-+'.emd-label{background:#ffc107;color:#333;padding:2px 5px;border-radius:3px;font-size:8px;font-weight:bold;margin-left:5px;}'
-+'.ct-method-select{width:100%;padding:6px 8px;border-radius:5px;border:1px solid #f0d0d8;font-size:10.5px;background:white;cursor:pointer;font-family:Aptos,Arial,sans-serif;margin-top:4px;}'
-+'.ct-method-select:hover{border-color:#ff2e5f;}'
-+'.ct-sc-table{width:100%;border-collapse:collapse;margin-top:4px;}'
-+'.ct-sc-table tr:hover{background:#fff0f4;}'
-+'.ct-sc-table td{padding:5px 6px;font-size:10px;color:#333;}'
-+'.ct-sc-table td:first-child{white-space:nowrap;padding-right:10px;}'
-+'kbd{background:#f5f5f5;border:1px solid #ddd;border-radius:3px;padding:1px 5px;font-size:9px;font-family:monospace;color:#444;}'
-+'.save-pnr-message{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);'
-+'background:#1a5fcc;color:white;padding:16px 28px;border-radius:10px;z-index:1000003;'
-+'font-size:13px;font-weight:bold;box-shadow:0 4px 20px rgba(0,0,0,0.3);'
-+'text-align:center;max-width:300px;line-height:1.5;animation:ctFadeOut 4s forwards;}'
++'.ct-popup-label{font-size:9px;font-weight:700;color:#5b7f85;text-transform:uppercase;letter-spacing:0.6px;padding:6px 8px 3px;}'
++'.ct-popup-btn{display:block;width:100%;text-align:left;padding:7px 10px;margin:1px 0;background:transparent;color:#1f3437;border:none;border-radius:8px;'
++'font-size:11px;font-weight:500;cursor:pointer;font-family:inherit;transition:background 0.1s,color 0.1s;}'
++'.ct-popup-btn:hover{background:#eef5f6;color:#00434e;}'
++'.ct-hl-btn{background:#f2f7f8;color:#00434e;font-weight:600;}.ct-hl-btn:hover{background:#e2eef0;}'
++'.ct-missed-ttl-btn{background:#fff1f2;color:#be123c;font-weight:600;}.ct-missed-ttl-btn:hover{background:#ff2e5f;color:#fff;}'
++'.ct-popup-divider{height:1px;background:#e3eaeb;margin:6px 4px;}'
++'.ct-ticket-note{font-size:9px;color:#8aa3a7;font-style:italic;text-align:center;padding:4px 0;}'
++'.ct-tkt-row{display:flex;gap:4px;margin:4px 0;}.ct-tkt-row .ct-popup-btn{flex:1;text-align:center;padding:7px 2px;font-size:10px;background:#f2f7f8;}'
++'.ndc-label{background:#00434e;color:#fff;padding:1px 5px;border-radius:4px;font-size:8px;font-weight:700;margin-left:5px;}'
++'.emd-label{background:#f59e0b;color:#fff;padding:1px 5px;border-radius:4px;font-size:8px;font-weight:700;margin-left:5px;}'
++'.ct-method-select{width:100%;padding:6px 8px;border-radius:8px;border:1px solid #e3eaeb;font-size:11px;background:#fff;cursor:pointer;font-family:inherit;margin-top:4px;color:#00434e;}'
++'.ct-method-select:hover{border-color:#00434e;}'
++'.ct-sc-table{width:100%;border-collapse:collapse;margin-top:4px;}.ct-sc-table tr:hover{background:#eef5f6;}'
++'.ct-sc-table td{padding:5px 6px;font-size:10.5px;color:#1f3437;}.ct-sc-table td:first-child{white-space:nowrap;padding-right:10px;}'
++'#ctToolbar kbd,.ct-popup kbd{background:#f2f7f8;border:1px solid #e3eaeb;border-radius:4px;padding:1px 5px;font-size:9px;font-family:Consolas,monospace;color:#5b7f85;float:right;}'
++'.save-pnr-message{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#00434e;color:#fff;padding:16px 28px;border-radius:12px;z-index:1000003;'
++'font-size:13px;font-weight:700;box-shadow:0 8px 28px rgba(0,0,0,0.3);text-align:center;max-width:300px;line-height:1.5;animation:ctFadeOut 4s forwards;}'
 +'@keyframes ctFadeOut{0%{opacity:1}65%{opacity:1}100%{opacity:0}}'
-+'.ct-tnw-btn{background:#00434e !important;color:#fff !important;border-color:#00434e !important;}'
-+'.ct-tnw-btn:hover{background:#002d35 !important;}'
-+'.ct-jq-btn{background:#ff6600 !important;color:#fff !important;border-color:#ff6600 !important;}'
-+'.ct-jq-btn:hover{background:#cc5200 !important;}'
-+'.ct-osi-col{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:6px 8px 6px 6px;background:linear-gradient(135deg,#ff6b9d 0%,#ff85ad 100%);border-right:1px solid rgba(255,255,255,0.2);}'
-+'.ct-osi-chip{border-radius:3px;color:white;font-size:7px;font-weight:700;padding:4px 8px;cursor:pointer;white-space:nowrap;letter-spacing:0.2px;font-family:Aptos,Arial,sans-serif;}'
-+'.ct-osi-chip:hover{opacity:0.85;}'
++'.ct-tnw-btn{background:#00434e !important;color:#fff !important;}.ct-tnw-btn:hover{background:#002d35 !important;}'
++'.ct-jq-btn{background:#ff6600 !important;color:#fff !important;}.ct-jq-btn:hover{background:#cc5200 !important;}'
 +'.ct-tr-list-btn{flex:0 0 auto !important;width:auto !important;}'
-  ;
-
-  
+;
 document.head.appendChild(style);
 
 // ── Mount ─────────────────────────────────────────────────────────────────────
@@ -1465,6 +2077,7 @@ toolbar.id='ctToolbar';
 toolbar.innerHTML=buildToolbarHTML(currentBookingInfo);
 document.body.appendChild(toolbar);
   (function(){
+if(ctApplyPos(toolbar))return;
 var areaOut=document.querySelector('.area-out');
 if(areaOut){
 var r=areaOut.getBoundingClientRect();
