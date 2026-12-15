@@ -1297,7 +1297,6 @@ h+='<button class="ct-popup-btn" data-action="changeLuminaBooking">🔢 Change L
 h+='<button class="ct-popup-btn" data-action="saveLuminaItinerary">📄 Save Lumina Itinerary (PDF)</button>';
 h+='<button class="ct-popup-btn" data-action="changeCostCentre">💼 Change Cost Centre</button>';
   h+='<div class="ct-popup-divider"></div><div class="ct-popup-label">TOOLS</div>';
-h+='<button class="ct-popup-btn ct-tnw-btn" data-action="tnwPassives">\uD83C\uDFE8 TNW Passives</button>';
   h+='<button class="ct-popup-btn" data-action="groupHotelBooking">🏨 Group Hotel Booking</button>';
   h+='<button class="ct-popup-btn" data-action="ndcChangeQuote">✈️ NDC Change Quote</button>';
   h+='<button class="ct-popup-btn" data-action="quoteSchedules">🗓️ Quote Schedules</button>';
@@ -1635,17 +1634,6 @@ case 'openTicketRegister':
     +'&editTicketType=ETK';
   window.open(regUrl,'_blank','width=1200,height=800,scrollbars=yes,resizable=yes');
   closeAllPopups();
-  break;
-case 'tnwPassives':
-  closeAllPopups();
-  var s1=document.createElement('script');
-  s1.src='https://cdn.jsdelivr.net/gh/jordan-mcguire/CT-Sabre-Shortcuts@main/hotel-data-2.js?v='+Date.now();
-  s1.onload=function(){
-    var s2=document.createElement('script');
-    s2.src='https://cdn.jsdelivr.net/gh/jordan-mcguire/CT-Sabre-Shortcuts@main/hotel-generator.js?v='+Date.now();
-    document.body.appendChild(s2);
-  };
-  document.body.appendChild(s1);
   break;
 case 'groupHotelBooking':
   closeAllPopups();
@@ -2065,7 +2053,6 @@ style.textContent=
 +'.save-pnr-message{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#00434e;color:#fff;padding:16px 28px;border-radius:12px;z-index:1000003;'
 +'font-size:13px;font-weight:700;box-shadow:0 8px 28px rgba(0,0,0,0.3);text-align:center;max-width:300px;line-height:1.5;animation:ctFadeOut 4s forwards;}'
 +'@keyframes ctFadeOut{0%{opacity:1}65%{opacity:1}100%{opacity:0}}'
-+'.ct-tnw-btn{background:#00434e !important;color:#fff !important;}.ct-tnw-btn:hover{background:#002d35 !important;}'
 +'.ct-jq-btn{background:#ff6600 !important;color:#fff !important;}.ct-jq-btn:hover{background:#cc5200 !important;}'
 +'.ct-tr-list-btn{flex:0 0 auto !important;width:auto !important;}'
 ;
